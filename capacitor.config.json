@@ -1,0 +1,9 @@
+{
+  "appId": "uz.electrolab.cad",
+  "appName": "ElectroLab UZ",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}

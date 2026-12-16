@@ -1,0 +1,6 @@
+node_modules/
+android/
+*.apk
+www/vendor/
+www/tailwind.css
+www/config.js
