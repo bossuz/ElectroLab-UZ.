@@ -1,0 +1,1993 @@
+<!DOCTYPE html>
+<html lang="uz" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>ElectroLab UZ — Touch Mobile CAD</title>
+    <link rel="manifest" href="manifest.json">
+    <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+    <script src="config.js"></script>
+    <link rel="stylesheet" href="tailwind.css">
+    <link rel="stylesheet" href="vendor/fonts.css">
+    <link rel="stylesheet" href="vendor/fa/css/all.min.css">
+    <style>
+        :root {
+            --bg-main: #060913;
+            --bg-panel: #0D1426;
+            --bg-card: #111A30;
+            --bg-sub: #18233E;
+            --text-main: #F1F5F9;
+            --text-muted: #94A3B8;
+            --border-color: #1E2D4A;
+        }
+        html.light-theme {
+            --bg-main: #EFF4FA;
+            --bg-panel: #FFFFFF;
+            --bg-card: #F8FAFC;
+            --bg-sub: #E2E8F0;
+            --text-main: #0F172A;
+            --text-muted: #475569;
+            --border-color: #CBD5E1;
+        }
+        * {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            overscroll-behavior-y: contain;
+            padding-top: env(safe-area-inset-top);
+            padding-bottom: calc(82px + env(safe-area-inset-bottom));
+        }
+        .theme-panel { background-color: var(--bg-panel); border-color: var(--border-color); }
+        .theme-card { background-color: var(--bg-card); border-color: var(--border-color); }
+        .theme-sub { background-color: var(--bg-sub); border-color: var(--border-color); }
+        .theme-text { color: var(--text-main); }
+        .theme-muted { color: var(--text-muted); }
+
+        .pcb-grid {
+            background-color: #040710;
+            background-image:
+                linear-gradient(to right, rgba(30, 45, 74, 0.55) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(30, 45, 74, 0.55) 1px, transparent 1px),
+                radial-gradient(rgba(0, 240, 255, 0.25) 1.2px, transparent 1.2px);
+            background-size: 20px 20px, 20px 20px, 100px 100px;
+        }
+        .wire-active {
+            stroke-dasharray: 8 6;
+            animation: dashFlow 0.65s linear infinite;
+        }
+        @keyframes dashFlow { to { stroke-dashoffset: -14; } }
+        @keyframes pulsePin {
+            0%, 100% { r: 10; opacity: 1; }
+            50% { r: 14; opacity: 0.75; }
+        }
+        .pin-selected-ring { animation: pulsePin 1s infinite; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-[#00F0FF] selection:text-[#060913]">
+
+    <!-- MOBILE HEADER -->
+    <header class="sticky top-0 z-40 theme-panel/95 backdrop-blur-md border-b px-3 py-2 shadow-lg">
+        <div class="max-w-[1600px] mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#00F0FF] via-blue-500 to-[#00FF9D] p-[1.5px] shrink-0">
+                    <div class="w-full h-full bg-[#060913] rounded-[10px] flex items-center justify-center">
+                        <i class="fa-solid fa-microchip text-[#00F0FF] text-base"></i>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <h1 class="font-black text-sm tracking-tight theme-text">ElectroLab <span class="text-[#00F0FF]">UZ</span></h1>
+                        <span class="px-1.5 py-0.5 text-[9px] font-mono font-extrabold rounded-md bg-emerald-500/20 text-[#00FF9D] border border-[#00FF9D]/40">TOUCH</span>
+                    </div>
+                    <p class="text-[10px] theme-muted hidden sm:block">94 Detal • 8 Shablon • GOST / IEC • Kahoot</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+                <button onclick="openSaveSchematicModal()"
+                    class="px-2.5 py-2 rounded-xl text-[11px] font-extrabold bg-gradient-to-r from-cyan-500 to-blue-600 text-white active:scale-95 transition flex items-center gap-1">
+                    <i class="fa-solid fa-floppy-disk"></i>
+                    <span class="hidden sm:inline" data-i18n="btn_save">Saqlash</span>
+                </button>
+
+                <button onclick="openSavedListModal()"
+                    class="px-2.5 py-2 rounded-xl text-[11px] font-extrabold bg-gradient-to-r from-amber-500 to-orange-500 text-[#060913] active:scale-95 transition flex items-center gap-1">
+                    <i class="fa-solid fa-folder-open"></i>
+                    <span id="saved-count-pill" class="px-1.5 rounded-full bg-[#060913] text-amber-400 text-[10px] font-mono">0</span>
+                </button>
+
+                <div class="flex items-center theme-card border rounded-xl p-0.5 font-mono text-[10px] font-extrabold">
+                    <button onclick="setLanguage('uz')" id="lang-btn-uz" class="px-1.5 py-1.5 rounded-lg bg-[#00F0FF] text-[#060913]">UZ</button>
+                    <button onclick="setLanguage('ru')" id="lang-btn-ru" class="px-1.5 py-1.5 rounded-lg theme-muted">RU</button>
+                    <button onclick="setLanguage('en')" id="lang-btn-en" class="px-1.5 py-1.5 rounded-lg theme-muted">EN</button>
+                </div>
+
+                <button onclick="toggleThemeMode()" id="theme-toggle-btn"
+                    class="w-9 h-9 rounded-xl theme-card border flex items-center justify-center text-amber-400 active:scale-95 transition">
+                    <i id="theme-icon" class="fa-solid fa-moon text-xs"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- TAB 1: TOUCH CAD WORKSPACE -->
+    <main id="view-cad" class="flex-1 max-w-[1600px] w-full mx-auto p-2 sm:p-3.5 flex flex-col gap-2">
+        <div class="theme-panel border rounded-2xl p-2 shadow-xl space-y-2">
+            <div class="flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar">
+                <button id="sim-toggle-btn" onclick="toggleSimulation()"
+                    class="px-3.5 py-2.5 rounded-xl text-xs font-black flex items-center gap-1.5 bg-gradient-to-r from-emerald-400 to-teal-500 text-[#060913] shadow-lg active:scale-95 shrink-0">
+                    <i class="fa-solid fa-play"></i> <span data-i18n="btn_run">YOQISH</span>
+                </button>
+
+                <button id="tool-select" onclick="setBuilderTool('select')"
+                    class="px-3 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 bg-sky-500 text-white shadow-md shrink-0">
+                    <i class="fa-solid fa-hand-pointer"></i> <span data-i18n="tool_select">Siljitish</span>
+                </button>
+
+                <button id="tool-wire" onclick="setBuilderTool('wire')"
+                    class="px-3 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0">
+                    <i class="fa-solid fa-bezier-curve"></i> <span data-i18n="tool_wire">Sim Ulash</span>
+                </button>
+
+                <button onclick="rotateSelectedComp()"
+                    class="px-3 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 bg-purple-600 text-white active:scale-95 shrink-0">
+                    <i class="fa-solid fa-rotate-right"></i> <span>90°</span>
+                </button>
+
+                <button id="tool-probe" onclick="setBuilderTool('probe')"
+                    class="px-3 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1 bg-pink-500/20 text-pink-300 border border-pink-500/40 shrink-0">
+                    <i class="fa-solid fa-eye-dropper"></i> <span>Shup</span>
+                </button>
+
+                <button onclick="deleteSelectedItem()"
+                    class="px-3 py-2.5 rounded-xl text-xs font-extrabold bg-rose-500/20 text-rose-400 border border-rose-500/40 active:scale-95 shrink-0">
+                    <i class="fa-solid fa-trash-can"></i>
+                </button>
+
+                <button onclick="clearBoard()"
+                    class="px-3 py-2.5 rounded-xl text-xs font-extrabold theme-sub theme-muted border active:scale-95 shrink-0">
+                    <i class="fa-solid fa-broom"></i>
+                </button>
+            </div>
+
+            <div id="touch-guide-bar" class="px-3 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-[11px] font-semibold text-cyan-300 flex items-center justify-between gap-2">
+                <span id="touch-guide-text"><i class="fa-solid fa-hand-pointer mr-1"></i> Barmoq bilan detalni ushlab suring yoki sariq nuqtaga tegib sim ulang.</span>
+                <button id="cancel-wire-btn" onclick="cancelPendingWire()" class="hidden px-2 py-0.5 rounded bg-rose-500 text-white text-[10px] font-bold shrink-0">Bekor</button>
+            </div>
+
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="ewb-category-bar"></div>
+            <div class="theme-card border rounded-xl p-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="ewb-popout-strip"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1">
+            <aside class="hidden lg:flex lg:col-span-3 theme-panel border rounded-2xl p-3 flex-col gap-2">
+                <div class="flex items-center justify-between border-b pb-2" style="border-color: var(--border-color)">
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#00F0FF]">
+                        <i class="fa-solid fa-toolbox mr-1"></i> <span data-i18n="all_parts_title">Barcha EWB Buyumlari</span>
+                    </h2>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">94</span>
+                </div>
+                <input id="palette-search" type="text" oninput="renderAllPartsTree()" placeholder="Qidirish: 555, TRIAC, LED..."
+                    class="w-full theme-card border rounded-xl px-3 py-2 text-xs theme-text outline-none">
+                <div id="palette-grid" class="space-y-2 max-h-[540px] overflow-y-auto pr-1"></div>
+            </aside>
+
+            <section class="lg:col-span-6 theme-panel border rounded-2xl p-2 flex flex-col relative overflow-hidden">
+                <div id="sim-status-banner" class="hidden mb-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center justify-between gap-2 border"></div>
+
+                <div class="flex items-center justify-between gap-2 text-[11px] theme-muted px-1 pb-1.5">
+                    <span id="current-scheme-name-lbl" class="font-mono text-[#00F0FF] font-bold truncate">1. LED + Rezistor</span>
+                    <select id="quick-preset-select" onchange="if(this.value) loadPreset(this.value)"
+                        class="theme-card border border-[#00F0FF]/40 rounded-lg px-2 py-1.5 text-[11px] font-bold text-[#00F0FF] outline-none max-w-[185px] sm:max-w-none">
+                        <option value="led_ohm">1. LED + Rezistor (Om qonuni)</option>
+                        <option value="bridge_osc">2. Diod Ko'prigi + Ossillograf</option>
+                        <option value="npn_relay">3. NPN Tranzistor + Rele</option>
+                        <option value="ne555_logic">4. NE555 Taymer + Analizator</option>
+                        <option value="wordgen_7seg">5. Word Gen + 7-Segment</option>
+                        <option value="ctrl_system">6. Avtomatik Boshqaruv (K+∫)</option>
+                        <option value="triac_dimmer">7. Simistor (TRIAC) Dimmer</option>
+                        <option value="opamp_bode">8. LM741 Kuchaytirgich + Bode</option>
+                    </select>
+                </div>
+
+                <div id="canvas-wrapper" class="relative flex-1 rounded-xl border-2 border-[#1E2D4A] pcb-grid overflow-hidden select-none h-[390px] sm:h-[470px]" style="touch-action: none;">
+                    <svg id="schematic-svg" viewBox="0 0 880 500" preserveAspectRatio="xMidYMid meet" class="w-full h-full">
+                        <defs>
+                            <filter id="neonGlow" x="-30%" y="-30%" width="160%" height="160%">
+                                <feGaussianBlur stdDeviation="3" result="blur" />
+                                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                            </filter>
+                        </defs>
+                        <g id="viewport-group">
+                            <g id="wires-layer"></g>
+                            <g id="temp-wire-layer"></g>
+                            <g id="components-layer"></g>
+                            <g id="probes-layer"></g>
+                        </g>
+                    </svg>
+
+                    <div class="absolute bottom-2 right-2 flex items-center gap-1 bg-[#060913]/90 border border-[#1E2D4A] rounded-xl p-1 z-10 shadow-lg">
+                        <button onclick="zoomCanvas(0.18)" class="w-8 h-8 rounded-lg bg-[#111A30] text-cyan-400 font-black text-sm active:scale-90">+</button>
+                        <button onclick="resetCanvasZoom()" class="px-2 h-8 rounded-lg bg-[#111A30] text-slate-300 font-mono text-[10px] font-bold active:scale-90">100%</button>
+                        <button onclick="zoomCanvas(-0.18)" class="w-8 h-8 rounded-lg bg-[#111A30] text-cyan-400 font-black text-sm active:scale-90">−</button>
+                    </div>
+
+                    <div id="win-INST_DMM" class="hidden absolute top-2 right-2 w-56 bg-[#0B1120]/95 border-2 border-amber-400 rounded-2xl p-2.5 shadow-2xl z-20 text-slate-100">
+                        <div class="flex items-center justify-between border-b border-[#1E293B] pb-1 mb-1.5">
+                            <span class="text-[11px] font-extrabold text-amber-400 font-mono">MULTIMETER</span>
+                            <button onclick="closeInstWin('win-INST_DMM')" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-300 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <div class="bg-[#040710] border border-[#23304A] rounded-xl p-2 text-right font-mono mb-1.5">
+                            <div class="text-[9px] text-[#00F0FF]">DC Kuchlanish (V)</div>
+                            <div id="dmm-readout" class="text-lg font-extrabold text-[#00FF9D]">0.00 V</div>
+                        </div>
+                    </div>
+
+                    <div id="win-INST_FGEN" class="hidden absolute top-2 left-2 w-56 bg-[#0B1120]/95 border-2 border-[#00F0FF] rounded-2xl p-2.5 shadow-2xl z-20 text-slate-100">
+                        <div class="flex items-center justify-between border-b border-[#1E293B] pb-1 mb-1.5">
+                            <span class="text-[11px] font-extrabold text-[#00F0FF] font-mono">GENERATOR</span>
+                            <button onclick="closeInstWin('win-INST_FGEN')" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-300 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <div class="space-y-1.5 text-[10px] font-mono">
+                            <div class="flex justify-between"><span>Chastota:</span><span id="fg-f-lbl" class="text-[#00FF9D]">50 Hz</span></div>
+                            <input type="range" id="fg-f-in" min="1" max="500" value="50" oninput="syncFgenUI()" class="w-full accent-[#00F0FF]">
+                            <div class="flex justify-between"><span>Amplituda:</span><span id="fg-a-lbl" class="text-amber-400">10 V</span></div>
+                            <input type="range" id="fg-a-in" min="1" max="24" value="10" oninput="syncFgenUI()" class="w-full accent-amber-400">
+                        </div>
+                    </div>
+
+                    <div id="win-INST_OSC" class="hidden absolute bottom-12 left-2 w-60 bg-[#050811]/95 border-2 border-emerald-400 rounded-2xl p-2 shadow-2xl z-20 text-slate-100">
+                        <div class="flex items-center justify-between border-b border-[#1E293B] pb-1 mb-1">
+                            <span class="text-[10px] font-extrabold text-emerald-400 font-mono">OSCILLOSCOPE</span>
+                            <button onclick="closeInstWin('win-INST_OSC')" class="w-6 h-6 rounded bg-slate-800 text-slate-300 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <canvas id="osc-canvas" width="240" height="75" class="w-full h-18 rounded-lg bg-[#03060C] border border-[#1E293B]"></canvas>
+                    </div>
+
+                    <div id="win-INST_BODE" class="hidden absolute bottom-12 right-2 w-56 bg-[#050811]/95 border-2 border-purple-400 rounded-2xl p-2 shadow-2xl z-20 text-slate-100">
+                        <div class="flex items-center justify-between border-b border-[#1E293B] pb-1 mb-1">
+                            <span class="text-[10px] font-extrabold text-purple-300 font-mono">BODE PLOTTER</span>
+                            <button onclick="closeInstWin('win-INST_BODE')" class="w-6 h-6 rounded bg-slate-800 text-slate-300 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <canvas id="bode-canvas" width="220" height="75" class="w-full h-18 rounded-lg bg-[#03060C] border border-[#1E293B]"></canvas>
+                    </div>
+
+                    <div id="win-INST_LOGIC" class="hidden absolute top-2 right-2 w-60 bg-[#0B1120]/95 border-2 border-[#00FF9D] rounded-2xl p-2 shadow-2xl z-20 text-slate-100">
+                        <div class="flex items-center justify-between border-b border-[#1E293B] pb-1 mb-1">
+                            <span class="text-[10px] font-extrabold text-[#00FF9D] font-mono">WORD GEN / LOGIC</span>
+                            <button onclick="closeInstWin('win-INST_LOGIC')" class="w-6 h-6 rounded bg-slate-800 text-slate-300 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <div class="grid grid-cols-4 gap-1 mb-1.5 font-mono text-[10px]" id="wgen-bits-grid"></div>
+                        <div class="flex items-center justify-between text-[10px] font-mono mb-1">
+                            <span>HEX: <b id="wgen-hex-lbl" class="text-amber-400">5</b></span>
+                            <div class="flex gap-1">
+                                <button onclick="stepWordGen()" class="px-2.5 py-1 rounded bg-[#00F0FF] text-[#060913] font-bold">+1</button>
+                                <button onclick="resetWordGen()" class="px-2.5 py-1 rounded bg-[#161F33]">CLR</button>
+                            </div>
+                        </div>
+                        <canvas id="logic-canvas" width="230" height="60" class="w-full h-14 rounded-lg bg-[#03060C] border border-[#1E293B]"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <aside class="lg:col-span-3 theme-panel border rounded-2xl p-3 flex flex-col gap-3">
+                <div class="grid grid-cols-4 lg:grid-cols-2 gap-1.5 font-mono">
+                    <div class="bg-amber-500/10 border border-amber-500/30 p-2 rounded-xl">
+                        <div class="text-[9px] text-amber-300 font-bold">Kuchlanish</div>
+                        <div id="metric-vcc" class="text-xs sm:text-sm font-black text-amber-400">0.0 V</div>
+                    </div>
+                    <div class="bg-emerald-500/10 border border-emerald-500/30 p-2 rounded-xl">
+                        <div class="text-[9px] text-emerald-300 font-bold">Tok kuchi</div>
+                        <div id="metric-curr" class="text-xs sm:text-sm font-black text-emerald-400">0.0 mA</div>
+                    </div>
+                    <div class="bg-cyan-500/10 border border-cyan-500/30 p-2 rounded-xl">
+                        <div class="text-[9px] text-cyan-300 font-bold">Qarshilik</div>
+                        <div id="metric-res" class="text-xs sm:text-sm font-black text-cyan-400">0 Ω</div>
+                    </div>
+                    <div class="bg-purple-500/10 border border-purple-500/30 p-2 rounded-xl">
+                        <div class="text-[9px] text-purple-300 font-bold">Quvvat</div>
+                        <div id="metric-pow" class="text-xs sm:text-sm font-black text-purple-400">0 mW</div>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#00F0FF] mb-2 flex items-center justify-between">
+                        <span><i class="fa-solid fa-sliders mr-1"></i> <span data-i18n="inspector_title">Tanlangan Detal</span></span>
+                        <span class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 font-mono">GOST / IEC</span>
+                    </h3>
+                    <div id="properties-panel"></div>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- TAB 2: 8 TA TAYYOR SHABLON -->
+    <main id="view-presets" class="hidden flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-5 space-y-4">
+        <div class="bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-cyan-500/15 border border-amber-500/30 rounded-2xl p-4">
+            <span class="px-2.5 py-0.5 rounded-lg bg-amber-400 text-[#060913] font-mono text-[10px] font-black">8 TA TAYYOR SXEMA</span>
+            <h2 class="text-lg font-black theme-text mt-1" data-i18n="lessons_heading">Chizma Shablonlar va Sxematik Shakllar</h2>
+            <p class="text-xs theme-muted mt-0.5" data-i18n="lessons_sub">Har bir shablonning alohida sxematik shakli va detallari bilan tanishing hamda bir bosishda ishga tushiring.</p>
+        </div>
+        <div id="presets-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5"></div>
+    </main>
+
+    <!-- TAB 3: 94 DETAL ENSIKLOPEDIYASI -->
+    <main id="view-encyclopedia" class="hidden flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-5 space-y-4">
+        <div class="bg-gradient-to-r from-cyan-500/15 to-blue-600/15 border border-cyan-500/30 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+                <h2 class="text-lg font-black theme-text" data-i18n="encyc_heading">94 ta Elektron Detal va Shartli Belgilar</h2>
+                <p class="text-xs theme-muted mt-0.5" data-i18n="encyc_sub">Haqiqiy ko'rinishi, GOST va IEC shartli belgilari hamda qo'llanilishi.</p>
+            </div>
+            <input id="encyc-search" type="text" oninput="renderEncyclopedia()" placeholder="Qidirish: Rezistor, TRIAC, NE555..."
+                class="w-full md:w-72 theme-card border border-cyan-500/40 rounded-xl px-3.5 py-2.5 text-xs theme-text outline-none">
+        </div>
+        <div id="encyc-filters" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+        <div id="encyc-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+    </main>
+
+    <!-- TAB 4: KAHOOT PIN ARENA -->
+    <main id="view-kahoot" class="hidden flex-1 max-w-[1400px] w-full mx-auto p-3 sm:p-5 space-y-4">
+        <div class="bg-gradient-to-r from-purple-600/20 via-pink-500/15 to-cyan-500/15 border border-purple-500/40 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+                <span class="px-2.5 py-0.5 rounded-lg bg-purple-600 text-white font-mono text-[10px] font-black">KAHOOT PIN</span>
+                <h2 class="text-base sm:text-lg font-black theme-text mt-1" data-i18n="kahoot_heading">Jonli Test va PIN Kod Arenasi</h2>
+                <p id="cloud-sync-badge" class="text-[11px] font-mono font-bold text-[#00FF9D] mt-0.5">Supabase Server Ulangan</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <input id="join-student-name" type="text" placeholder="Ismingiz..."
+                    class="w-28 sm:w-36 theme-panel border border-purple-400/40 rounded-xl px-3 py-2.5 text-xs theme-text outline-none">
+                <input id="join-pin-input" type="text" inputmode="numeric" placeholder="PIN: 739204"
+                    class="w-32 sm:w-40 theme-panel border border-amber-400/50 rounded-xl px-3 py-2.5 text-xs font-mono font-black text-amber-400 outline-none">
+                <button onclick="joinKahootByCode()"
+                    class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-500 to-pink-500 text-white font-extrabold text-xs active:scale-95">
+                    <i class="fa-solid fa-play mr-1"></i> <span data-i18n="kahoot_join_btn">Kirish</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button onclick="switchKahootPane('builder')" id="kpane-btn-builder"
+                class="px-3.5 py-2.5 rounded-xl text-xs font-extrabold bg-purple-600 text-white whitespace-nowrap">1. Savol Qo'shish</button>
+            <button onclick="switchKahootPane('quizzes')" id="kpane-btn-quizzes"
+                class="px-3.5 py-2.5 rounded-xl text-xs font-extrabold theme-panel border theme-text whitespace-nowrap">2. PIN Testlar</button>
+            <button onclick="switchKahootPane('play')" id="kpane-btn-play"
+                class="px-3.5 py-2.5 rounded-xl text-xs font-extrabold theme-panel border theme-text whitespace-nowrap">3. O'yin & Reyting</button>
+        </div>
+
+        <div id="kahoot-pane-builder" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-7 theme-panel border rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between border-b pb-2" style="border-color: var(--border-color)">
+                    <h3 class="font-extrabold text-xs sm:text-sm text-[#00F0FF]">Yangi Savol Qo'shish</h3>
+                    <select id="builder-target-quiz" onchange="loadQuizIntoBuilder(this.value)"
+                        class="theme-card border rounded-lg px-2 py-1.5 text-xs font-bold text-amber-400 outline-none">
+                        <option value="__new__">+ Yangi Test</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="col-span-2">
+                        <label class="text-[10px] font-bold theme-muted">Test nomi:</label>
+                        <input id="kq-quiz-title" type="text" value="Elektronika va Shartli Belgilar Testi"
+                            class="w-full mt-1 theme-card border rounded-xl px-3 py-2 text-xs font-bold theme-text outline-none">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-amber-400">Taymer (s):</label>
+                        <input id="kq-timer" type="number" min="5" max="180" value="20"
+                            class="w-full mt-1 theme-card border rounded-xl px-3 py-2 text-xs font-mono font-extrabold text-amber-400 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold theme-muted">Savol matni:</label>
+                    <input id="kq-question" type="text" placeholder="Masalan: Om qonuni formulasini toping?"
+                        class="w-full mt-1 theme-card border rounded-xl px-3 py-2 text-xs theme-text outline-none">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div class="bg-rose-600/15 border border-rose-500/40 rounded-xl p-2">
+                        <div class="flex justify-between text-[11px] font-extrabold text-rose-400 mb-1"><span>▲ Variant A</span><label><input type="radio" name="kq-correct" value="0" checked> To'g'ri</label></div>
+                        <input id="kq-opt-0" type="text" placeholder="1-javob" class="w-full theme-card border rounded-lg px-2.5 py-2 text-xs theme-text outline-none">
+                    </div>
+                    <div class="bg-sky-600/15 border border-sky-500/40 rounded-xl p-2">
+                        <div class="flex justify-between text-[11px] font-extrabold text-sky-400 mb-1"><span>◆ Variant B</span><label><input type="radio" name="kq-correct" value="1"> To'g'ri</label></div>
+                        <input id="kq-opt-1" type="text" placeholder="2-javob" class="w-full theme-card border rounded-lg px-2.5 py-2 text-xs theme-text outline-none">
+                    </div>
+                    <div class="bg-amber-500/15 border border-amber-500/40 rounded-xl p-2">
+                        <div class="flex justify-between text-[11px] font-extrabold text-amber-400 mb-1"><span>● Variant C</span><label><input type="radio" name="kq-correct" value="2"> To'g'ri</label></div>
+                        <input id="kq-opt-2" type="text" placeholder="3-javob" class="w-full theme-card border rounded-lg px-2.5 py-2 text-xs theme-text outline-none">
+                    </div>
+                    <div class="bg-emerald-600/15 border border-emerald-500/40 rounded-xl p-2">
+                        <div class="flex justify-between text-[11px] font-extrabold text-emerald-400 mb-1"><span>■ Variant D</span><label><input type="radio" name="kq-correct" value="3"> To'g'ri</label></div>
+                        <input id="kq-opt-3" type="text" placeholder="4-javob" class="w-full theme-card border rounded-lg px-2.5 py-2 text-xs theme-text outline-none">
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="addQuestionToDraft()" class="px-4 py-2.5 rounded-xl bg-cyan-500 text-[#060913] font-extrabold text-xs">+ Savol Qo'shish</button>
+                    <button onclick="saveDraftQuizAndGeneratePin()" class="px-4 py-2.5 rounded-xl bg-emerald-400 text-[#060913] font-extrabold text-xs">Saqlash va PIN</button>
+                </div>
+            </div>
+            <div class="lg:col-span-5 theme-panel border rounded-2xl p-4 flex flex-col justify-between gap-3">
+                <div>
+                    <div class="flex items-center justify-between border-b pb-2 mb-2" style="border-color: var(--border-color)">
+                        <h3 class="font-extrabold text-xs text-emerald-400">Savollar Ro'yxati</h3>
+                        <span id="draft-q-count" class="font-mono text-xs px-2 py-0.5 rounded theme-sub text-cyan-400">0 ta</span>
+                    </div>
+                    <div id="draft-questions-list" class="space-y-2 max-h-[300px] overflow-y-auto"></div>
+                </div>
+                <div id="generated-pin-banner" class="hidden bg-purple-600/20 border border-purple-400 rounded-xl p-3 text-xs">
+                    <div class="flex items-center justify-between theme-card px-3 py-2 rounded-lg border">
+                        <span>PIN: <b id="banner-pin-code" class="font-mono text-base text-amber-400">------</b></span>
+                        <button onclick="copyShareCode()" class="px-3 py-1 rounded bg-amber-400 text-[#060913] font-bold text-xs">Nusxa</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="kahoot-pane-quizzes" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+
+        <div id="kahoot-pane-play" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-8 theme-panel border rounded-2xl p-4 space-y-4" id="kahoot-arena-box"></div>
+            <div class="lg:col-span-4 theme-panel border rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between border-b pb-2" style="border-color: var(--border-color)">
+                    <h3 class="font-extrabold text-xs text-amber-400">Jonli Reyting</h3>
+                    <button onclick="syncOnlineLeaderboard()" class="px-2.5 py-1 rounded-lg theme-sub text-cyan-400 text-[10px] font-bold">Yangilash</button>
+                </div>
+                <div id="kahoot-leaderboard-list" class="space-y-2 max-h-[360px] overflow-y-auto"></div>
+            </div>
+        </div>
+    </main>
+
+    <!-- TAB 5: MUALLIF HAQIDA -->
+    <main id="view-author" class="hidden flex-1 max-w-[960px] w-full mx-auto p-3 sm:p-6">
+        <div class="theme-panel border rounded-3xl overflow-hidden shadow-2xl">
+            <div class="h-28 bg-gradient-to-r from-cyan-500 via-blue-600 to-emerald-500"></div>
+            <div class="px-5 sm:px-8 pb-6 -mt-12 relative space-y-5">
+                <div class="flex flex-col sm:flex-row items-center sm:items-end gap-4">
+                    <div class="w-24 h-24 rounded-3xl bg-gradient-to-br from-[#00F0FF] to-[#00FF9D] p-[3px] shadow-xl">
+                        <div class="w-full h-full bg-[#060913] rounded-[21px] flex items-center justify-center font-black text-3xl text-[#00F0FF] font-mono">AO</div>
+                    </div>
+                    <div class="text-center sm:text-left">
+                        <span class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[11px] font-mono font-extrabold">Loyiha Muallifi va Dasturchisi</span>
+                        <h2 class="text-2xl sm:text-3xl font-black theme-text mt-1">Abduvohidov Otabek</h2>
+                        <p class="text-xs sm:text-sm theme-muted">ElectroLab UZ — Interaktiv Elektron Sxemalar va EWB CAD Platformasi Muallifi</p>
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2.5 text-center font-mono">
+                    <div class="bg-cyan-500/10 border border-cyan-500/30 rounded-2xl p-3">
+                        <div class="text-xl font-black text-cyan-400">94</div>
+                        <div class="text-[10px] theme-muted font-sans font-bold">EWB Detallar</div>
+                    </div>
+                    <div class="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3">
+                        <div class="text-xl font-black text-amber-400">8</div>
+                        <div class="text-[10px] theme-muted font-sans font-bold">Tayyor Shablonlar</div>
+                    </div>
+                    <div class="bg-purple-500/10 border border-purple-500/30 rounded-2xl p-3">
+                        <div class="text-xl font-black text-purple-400">PIN</div>
+                        <div class="text-[10px] theme-muted font-sans font-bold">Jonli Kahoot</div>
+                    </div>
+                </div>
+                <div class="theme-card border border-cyan-500/30 rounded-2xl p-4 text-xs space-y-1.5">
+                    <h3 class="font-extrabold text-cyan-400 text-sm">Platforma Maqsadi</h3>
+                    <p class="theme-muted leading-relaxed">
+                        Talabalar va yosh muhandislarga Electronics Workbench (EWB) dasturidagi barcha 94 ta elektron komponentlarni, GOST va IEC shartli belgilarini o'rgatish hamda mobil telefonda sensorli ekran orqali sxema yig'ib sinash imkonini berish.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- BOTTOM MOBILE NAVIGATION -->
+    <nav class="fixed bottom-0 inset-x-0 z-40 theme-panel/95 backdrop-blur-lg border-t px-1.5 py-1.5 shadow-2xl" style="padding-bottom: max(6px, env(safe-area-inset-bottom));">
+        <div class="max-w-[780px] mx-auto grid grid-cols-5 gap-1">
+            <button onclick="switchMainTab('cad')" id="tab-btn-cad"
+                class="py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40">
+                <i class="fa-solid fa-diagram-project text-base"></i>
+                <span data-i18n="nav_cad">Sxema</span>
+            </button>
+            <button onclick="switchMainTab('presets')" id="tab-btn-presets"
+                class="py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold theme-muted">
+                <i class="fa-solid fa-shapes text-base text-amber-400"></i>
+                <span data-i18n="nav_lessons">Shablonlar</span>
+            </button>
+            <button onclick="switchMainTab('encyclopedia')" id="tab-btn-encyclopedia"
+                class="py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold theme-muted">
+                <i class="fa-solid fa-book-open text-base text-blue-400"></i>
+                <span data-i18n="nav_encyc">94 Detal</span>
+            </button>
+            <button onclick="switchMainTab('kahoot')" id="tab-btn-kahoot"
+                class="py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold theme-muted">
+                <i class="fa-solid fa-gamepad text-base text-purple-400"></i>
+                <span data-i18n="nav_kahoot">Kahoot</span>
+            </button>
+            <button onclick="switchMainTab('author')" id="tab-btn-author"
+                class="py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold theme-muted">
+                <i class="fa-solid fa-user-tie text-base text-emerald-400"></i>
+                <span data-i18n="nav_author">Muallif</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- MODALS -->
+    <div id="modal-save-scheme" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="theme-panel border-2 border-cyan-400 rounded-2xl p-5 w-full max-w-md space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="font-extrabold text-base text-cyan-400">Sxemani Saqlash</h3>
+                <button onclick="closeModal('modal-save-scheme')" class="theme-muted p-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input id="save-scheme-name-input" type="text" class="w-full theme-card border rounded-xl px-3 py-2.5 text-xs theme-text outline-none">
+            <div class="flex justify-end gap-2">
+                <button onclick="exportCurrentSchemeJSON()" class="px-3 py-2 rounded-xl theme-sub theme-text border text-xs font-bold">JSON</button>
+                <button onclick="confirmSaveSchematic()" class="px-4 py-2 rounded-xl bg-cyan-400 text-[#060913] text-xs font-extrabold">Saqlash</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-saved-list" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="theme-panel border-2 border-amber-400 rounded-2xl p-5 w-full max-w-xl space-y-4">
+            <div class="flex items-center justify-between border-b pb-2" style="border-color: var(--border-color)">
+                <h3 class="font-extrabold text-base text-amber-400">Saqlangan Sxemalar</h3>
+                <button onclick="closeModal('modal-saved-list')" class="theme-muted p-1"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="saved-schemes-container" class="space-y-2 max-h-80 overflow-y-auto"></div>
+        </div>
+    </div>
+
+    <script>
+        function escapeHTML(str) {
+            return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+        function sanitizeSafeText(str, maxLen = 120) {
+            const div = document.createElement('div');
+            div.textContent = String(str ?? '');
+            return div.textContent.trim().slice(0, maxLen);
+        }
+
+        let currentLang = 'uz';
+        let isLightTheme = false;
+
+        const I18N = {
+            uz: { nav_cad: "Sxema", nav_lessons: "Shablonlar", nav_encyc: "94 Detal", nav_kahoot: "Kahoot", nav_author: "Muallif", btn_save: "Saqlash", tool_select: "Siljitish", tool_wire: "Sim Ulash", btn_run: "YOQISH", btn_stop: "TO'XTATISH", all_parts_title: "Barcha EWB Buyumlari", inspector_title: "Tanlangan Detal", encyc_heading: "94 ta Elektron Detal va Shartli Belgilar", encyc_sub: "Haqiqiy ko'rinishi, GOST va IEC shartli belgilari hamda qo'llanilishi.", lessons_heading: "Chizma Shablonlar va Sxematik Shakllar", lessons_sub: "Har bir shablonning alohida sxematik shakli va detallari bilan tanishing.", kahoot_heading: "Jonli Test va PIN Kod Arenasi", kahoot_join_btn: "Kirish" },
+            ru: { nav_cad: "Схема", nav_lessons: "Шаблоны", nav_encyc: "94 Детали", nav_kahoot: "Kahoot", nav_author: "Автор", btn_save: "Сохранить", tool_select: "Двигать", tool_wire: "Провод", btn_run: "ПУСК", btn_stop: "СТОП", all_parts_title: "Все элементы EWB", inspector_title: "Выбранный элемент", encyc_heading: "94 Электронных компонента", encyc_sub: "Внешний вид и символы ГОСТ/IEC.", lessons_heading: "Шаблоны схем", lessons_sub: "Готовые лабораторные схемы.", kahoot_heading: "Онлайн Тест и PIN Арена", kahoot_join_btn: "Войти" },
+            en: { nav_cad: "Circuit", nav_lessons: "Templates", nav_encyc: "94 Parts", nav_kahoot: "Kahoot", nav_author: "Author", btn_save: "Save", tool_select: "Move", tool_wire: "Wire", btn_run: "RUN", btn_stop: "STOP", all_parts_title: "All EWB Parts", inspector_title: "Selected Part", encyc_heading: "94 Electronic Parts & Symbols", encyc_sub: "Physical view, GOST & IEC schematic symbols.", lessons_heading: "Circuit Templates", lessons_sub: "Pre-built circuit templates.", kahoot_heading: "Live Quiz & PIN Arena", kahoot_join_btn: "Join" }
+        };
+
+        function setLanguage(lang) {
+            currentLang = lang;
+            ['uz', 'ru', 'en'].forEach(l => {
+                document.getElementById(`lang-btn-${l}`).className = (l === lang) ? 'px-1.5 py-1.5 rounded-lg bg-[#00F0FF] text-[#060913]' : 'px-1.5 py-1.5 rounded-lg theme-muted';
+            });
+            const dict = I18N[lang] || I18N.uz;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const k = el.getAttribute('data-i18n');
+                if (dict[k]) el.textContent = dict[k];
+            });
+            const s = document.querySelector('#sim-toggle-btn span');
+            if (s) s.textContent = isSimRunning ? dict.btn_stop : dict.btn_run;
+        }
+
+        function toggleThemeMode() {
+            isLightTheme = !isLightTheme;
+            document.documentElement.classList.toggle('light-theme', isLightTheme);
+            document.getElementById('theme-icon').className = isLightTheme ? 'fa-solid fa-sun text-amber-500 text-xs' : 'fa-solid fa-moon text-amber-400 text-xs';
+        }
+
+        const EWB_CATEGORIES = [
+            { id: 'sources', title: 'Manbalar', short: 'Manbalar', icon: 'fa-bolt', color: 'text-amber-400', activeBg: 'bg-amber-400 text-[#060913]', border: 'border-amber-400/40' },
+            { id: 'basic', title: 'Asosiy', short: 'Asosiy', icon: 'fa-wave-square', color: 'text-cyan-400', activeBg: 'bg-cyan-400 text-[#060913]', border: 'border-cyan-400/40' },
+            { id: 'diodes', title: 'Diodlar', short: 'Diodlar', icon: 'fa-play', color: 'text-rose-400', activeBg: 'bg-rose-500 text-white', border: 'border-rose-400/40' },
+            { id: 'transistors', title: 'Tranzistorlar', short: 'Tranzistor', icon: 'fa-microchip', color: 'text-emerald-400', activeBg: 'bg-emerald-400 text-[#060913]', border: 'border-emerald-400/40' },
+            { id: 'analog_ic', title: 'Analog IC', short: 'Analog', icon: 'fa-chart-area', color: 'text-sky-400', activeBg: 'bg-sky-400 text-[#060913]', border: 'border-sky-400/40' },
+            { id: 'mixed_ic', title: 'Mixed IC', short: 'Mixed', icon: 'fa-right-left', color: 'text-indigo-400', activeBg: 'bg-indigo-500 text-white', border: 'border-indigo-400/40' },
+            { id: 'digital_ic', title: 'Digital IC', short: 'Digital', icon: 'fa-memory', color: 'text-teal-400', activeBg: 'bg-teal-400 text-[#060913]', border: 'border-teal-400/40' },
+            { id: 'logic', title: 'Mantiqiy', short: 'Mantiq', icon: 'fa-code-branch', color: 'text-purple-400', activeBg: 'bg-purple-500 text-white', border: 'border-purple-400/40' },
+            { id: 'indicators', title: 'Indikatorlar', short: 'Indikator', icon: 'fa-lightbulb', color: 'text-yellow-300', activeBg: 'bg-yellow-400 text-[#060913]', border: 'border-yellow-400/40' },
+            { id: 'controls', title: 'Boshqaruv', short: 'Boshqaruv', icon: 'fa-sliders', color: 'text-orange-400', activeBg: 'bg-orange-400 text-[#060913]', border: 'border-orange-400/40' },
+            { id: 'misc', title: 'Turli (Misc)', short: 'Turli', icon: 'fa-cubes', color: 'text-lime-400', activeBg: 'bg-lime-400 text-[#060913]', border: 'border-lime-400/40' },
+            { id: 'instruments', title: "O'lchov Asboblari", short: "O'lchov", icon: 'fa-gauge-high', color: 'text-pink-400', activeBg: 'bg-pink-500 text-white', border: 'border-pink-400/40' }
+        ];
+
+        const EWB_PARTS = [
+            { type: 'DC_BAT', cat: 'sources', name: 'DC Batareya (12V)', code: 'GB', defaultVal: 12, unit: 'V', formula: 'P = U · I', pins: [{ id: 'p', x: -40, y: 0, label: '+' }, { id: 'n', x: 40, y: 0, label: '-' }], does: "O'zgarmas elektr kuchlanishi (DC) manbai.", usedFor: "O'zgarmas tok zanjirlarini quvvatlantirishda." },
+            { type: 'AC_SRC', cat: 'sources', name: 'AC Manba (24V~)', code: 'G~', defaultVal: 24, unit: 'V AC', freq: 50, formula: 'u(t) = Um·sin(2πft)', pins: [{ id: 'p', x: -40, y: 0, label: 'L' }, { id: 'n', x: 40, y: 0, label: 'N' }], does: "Sinusoidal o'zgaruvchan kuchlanish (AC) generatsiya qiladi.", usedFor: "To'g'rilagich va transformatorlarda." },
+            { type: 'VCC', cat: 'sources', name: 'Vcc (+5V)', code: 'VCC', defaultVal: 5, unit: 'V', formula: 'Vcc = +5.0 V', pins: [{ id: 'p', x: 0, y: 30, label: 'VCC' }], does: "Raqamli mikrosxemalar uchun +5V shina.", usedFor: "Mantiqiy elementlar va mikrokontrollerlarda." },
+            { type: 'VDD', cat: 'sources', name: 'Vdd (+12V)', code: 'VDD', defaultVal: 12, unit: 'V', formula: 'Vdd = +12.0 V', pins: [{ id: 'p', x: 0, y: 30, label: 'VDD' }], does: "CMOS mikrosxemalar uchun +12V shina.", usedFor: "Kuchaytirilgan mantiqiy zanjirlarda." },
+            { type: 'GND', cat: 'sources', name: 'Ground (Yer 0V)', code: 'GND', defaultVal: 0, unit: 'V', formula: 'φ = 0 V', pins: [{ id: 'a', x: 0, y: -30, label: 'GND' }], does: "Umumiy nol (0V) tayanch nuqta.", usedFor: "Zanjirni yopish va manfiy qutbni ulashda." },
+            { type: 'CLOCK', cat: 'sources', name: 'Clock Takt', code: 'CLK', defaultVal: 5, unit: 'V', freq: 2, formula: 'f = 1 / T', pins: [{ id: 'p', x: 40, y: 0, label: 'CLK' }], does: "Davriy 0 va 1 takt impulslari beradi.", usedFor: "Triggerlar va hisoblagichlarda." },
+            { type: 'PULSE_V', cat: 'sources', name: 'Impuls Manbai', code: 'GP', defaultVal: 5, unit: 'Vp', freq: 100, formula: 'PWM D = t/T', pins: [{ id: 'p', x: -40, y: 0, label: '+' }, { id: 'n', x: 40, y: 0, label: '-' }], does: "To'rtburchak impuls kuchlanishi beradi.", usedFor: "Impulsli ta'minot bloklarida." },
+            { type: 'DC_CURR', cat: 'sources', name: 'DC Tok Manbai', code: 'GI', defaultVal: 0.02, unit: 'A', formula: 'I = const', pins: [{ id: 'p', x: -40, y: 0, label: '+' }, { id: 'n', x: 40, y: 0, label: '-' }], does: "Zanjirda doimiy tokni ushlab turadi.", usedFor: "LED drayverlarida." },
+            { type: 'AM_SRC', cat: 'sources', name: 'AM Generator', code: 'AM', defaultVal: 10, unit: 'V', freq: 1000, formula: 'u(t) = U(1+m·cosΩt)', pins: [{ id: 'p', x: -40, y: 0, label: '+' }, { id: 'n', x: 40, y: 0, label: '-' }], does: "Amplituda modulyatsiyalangan signal beradi.", usedFor: "Radio qabul qilgichlarda." },
+            { type: 'FM_SRC', cat: 'sources', name: 'FM Generator', code: 'FM', defaultVal: 10, unit: 'V', freq: 1000, formula: 'f(t) = f0 + Δf·cosΩt', pins: [{ id: 'p', x: -40, y: 0, label: '+' }, { id: 'n', x: 40, y: 0, label: '-' }], does: "Chastota modulyatsiyalangan signal beradi.", usedFor: "FM demodulyatorlarda." },
+
+            { type: 'RES', cat: 'basic', name: 'Rezistor (R)', code: 'R', defaultVal: 1000, unit: 'Ω', formula: 'I = U / R', pins: [{ id: 'a', x: -40, y: 0, label: '1' }, { id: 'b', x: 40, y: 0, label: '2' }], does: "Tok kuchini cheklaydi va kuchlanishni bo'ladi.", usedFor: "LEDlarni himoyalash va RC filtrlarda." },
+            { type: 'POT', cat: 'basic', name: 'Potensiometr', code: 'RP', defaultVal: 5000, unit: 'Ω', formula: 'U_w = U·(R2/R)', pins: [{ id: 'a', x: -40, y: 0, label: '1' }, { id: 'b', x: 40, y: 0, label: '2' }, { id: 'w', x: 0, y: -30, label: 'W' }], does: "Qarshilikni silliq o'zgartiruvchi regulyator.", usedFor: "Ovoz balandligi va dimmerlarda." },
+            { type: 'CAP', cat: 'basic', name: 'Kondensator', code: 'C', defaultVal: 0.1, unit: 'µF', formula: 'Xc = 1/(2πfC)', pins: [{ id: 'a', x: -40, y: 0, label: '1' }, { id: 'b', x: 40, y: 0, label: '2' }], does: "O'zgaruvchan tokni o'tkazadi, shovqinni filtrlaydi.", usedFor: "Chastota filtrlarida." },
+            { type: 'ECAP', cat: 'basic', name: 'Elektrolitik C', code: 'CP', defaultVal: 100, unit: 'µF', formula: 'Q = C · U', pins: [{ id: 'a', x: -40, y: 0, label: '+' }, { id: 'b', x: 40, y: 0, label: '-' }], does: "Katta sig'imli qutbli kondensator.", usedFor: "Quvvat bloklari chiqishini tekislashda." },
+            { type: 'VARCAP', cat: 'basic', name: "O'zgaruvchan C", code: 'CV', defaultVal: 50, unit: 'pF', formula: 'f = 1/(2π√LC)', pins: [{ id: 'a', x: -40, y: 0, label: '1' }, { id: 'b', x: 40, y: 0, label: '2' }], does: "Sig'imi sozlanadigan kondensator.", usedFor: "Radio to'lqinini sozlashda." },
+            { type: 'IND', cat: 'basic', name: 'Induktivlik (L)', code: 'L', defaultVal: 10, unit: 'mH', formula: 'XL = 2πfL', pins: [{ id: 'a', x: -40, y: 0, label: '1' }, { id: 'b', x: 40, y: 0, label: '2' }], does: "Magnit maydonida energiya to'playdi.", usedFor: "Drossellar va rezonans konturlarida." },
+            { type: 'VARIND', cat: 'basic', name: "O'zgaruvchan L", code: 'LV', defaultVal: 25, unit: 'mH', formula: 'XL = 2πfL', pins: [{ id: 'a', x: -40, y: 0, label: '1' }, { id: 'b', x: 40, y: 0, label: '2' }], does: "O'zakli sozlanuvchi g'altak.", usedFor: "Yuqori chastotali konturlarda." },
+            { type: 'TRANS', cat: 'basic', name: 'Transformator', code: 'T', defaultVal: 10, unit: ':1', formula: 'U1/U2 = N1/N2', pins: [{ id: 'p1', x: -40, y: -15, label: 'P1' }, { id: 'p2', x: -40, y: 15, label: 'P2' }, { id: 's1', x: 40, y: -15, label: 'S1' }, { id: 's2', x: 40, y: 15, label: 'S2' }], does: "O'zgaruvchan kuchlanishni pasaytiradi yoki oshiradi.", usedFor: "Quvvat adapterlarida." },
+            { type: 'RELAY', cat: 'basic', name: 'Elektromagnit Rele', code: 'K', defaultVal: 5, unit: 'V', formula: 'I = U/R', pins: [{ id: 'a1', x: -40, y: -15, label: 'A1' }, { id: 'a2', x: -40, y: 15, label: 'A2' }, { id: 'com', x: 40, y: 0, label: 'COM' }, { id: 'no', x: 40, y: -20, label: 'NO' }, { id: 'nc', x: 40, y: 20, label: 'NC' }], does: "Kichik kuchlanish bilan kuchli yuklamani ulaydi.", usedFor: "Avtomatika va aqlli uylarda." },
+            { type: 'SW_SPST', cat: 'basic', name: 'Kalit (Switch)', code: 'SA', defaultVal: 1, unit: 'On/Off', formula: 'R ≈ 0 Ω', pins: [{ id: 'a', x: -40, y: 0, label: '1' }, { id: 'b', x: 40, y: 0, label: '2' }], does: "Elektr zanjirini ulaydi yoki uzadi.", usedFor: "Qurilmani yoqish/o'chirishda." },
+            { type: 'SW_SPDT', cat: 'basic', name: 'Pereklyuchatel', code: 'SB', defaultVal: 1, unit: '1→2', formula: 'COM → NO/NC', pins: [{ id: 'com', x: -40, y: 0, label: 'COM' }, { id: 'no', x: 40, y: -15, label: '1' }, { id: 'nc', x: 40, y: 15, label: '2' }], does: "Tok yo'nalishini ikki tarmoq orasida almashtiradi.", usedFor: "Rejim tanlashda." },
+            { type: 'PUSH_BTN', cat: 'basic', name: 'Tugma (Button)', code: 'SB1', defaultVal: 1, unit: 'Push', formula: 'NO Contact', pins: [{ id: 'a', x: -40, y: 0, label: '1' }, { id: 'b', x: 40, y: 0, label: '2' }], does: "Bosilganda kontaktlarni ulaydi.", usedFor: "Reset va Start tugmalarida." },
+            { type: 'CONN', cat: 'basic', name: 'Ulagich (Klemma)', code: 'X', defaultVal: 1, unit: 'Pin', formula: 'Jumper', pins: [{ id: 'a', x: -40, y: 0, label: '1' }, { id: 'b', x: 40, y: 0, label: '2' }], does: "Simlarni o'zaro biriktiruvchi ulagich.", usedFor: "Platada shinalarni ulashda." },
+
+            { type: 'DIODE', cat: 'diodes', name: 'Diod (1N4007)', code: 'VD', defaultVal: 0.7, unit: 'V', formula: 'Uf ≈ 0.7 V', pins: [{ id: 'a', x: -40, y: 0, label: 'A' }, { id: 'b', x: 40, y: 0, label: 'K' }], does: "Tokni faqat bir tomonlama o'tkazadi.", usedFor: "To'g'rilagich sxemalarda." },
+            { type: 'ZENER', cat: 'diodes', name: 'Stabilitron (Zener)', code: 'VDZ', defaultVal: 5.1, unit: 'V', formula: 'U_out ≈ Uz', pins: [{ id: 'a', x: -40, y: 0, label: 'A' }, { id: 'b', x: 40, y: 0, label: 'K' }], does: "Kuchlanishni barqaror ushlab turadi.", usedFor: "Kuchlanish stabilizatorlarida." },
+            { type: 'LED_R', cat: 'diodes', name: 'Qizil LED', code: 'HL', defaultVal: 2.0, unit: 'V', formula: 'R = (U-Uf)/I', pins: [{ id: 'a', x: -40, y: 0, label: 'A+' }, { id: 'b', x: 40, y: 0, label: 'K-' }], does: "Tok o'tganda qizil yorug'lik taratadi.", usedFor: "Indikatorlar va svetoforlarda." },
+            { type: 'BRIDGE', cat: 'diodes', name: "Diod Ko'prigi", code: 'VDB', defaultVal: 1.4, unit: 'V', formula: 'U_dc ≈ U_ac-1.4V', pins: [{ id: 'ac1', x: -40, y: -15, label: '~1' }, { id: 'ac2', x: -40, y: 15, label: '~2' }, { id: 'p', x: 40, y: -15, label: '+' }, { id: 'n', x: 40, y: 15, label: '-' }], does: "AC tokni to'liq davrli DC pulsatsiyaga o'giradi.", usedFor: "Quvvat bloklarida." },
+            { type: 'SCHOTTKY', cat: 'diodes', name: 'Shottki Diodi', code: 'VDS', defaultVal: 0.3, unit: 'V', formula: 'Uf ≈ 0.25 V', pins: [{ id: 'a', x: -40, y: 0, label: 'A' }, { id: 'b', x: 40, y: 0, label: 'K' }], does: "Past kuchlanish pasayishiga ega tezkor diod.", usedFor: "Impulsli quvvat manbalarida." },
+            { type: 'VARICAP', cat: 'diodes', name: 'Varikap Diodi', code: 'VDV', defaultVal: 20, unit: 'pF', formula: 'C = f(U_rev)', pins: [{ id: 'a', x: -40, y: 0, label: 'A' }, { id: 'b', x: 40, y: 0, label: 'K' }], does: "Kuchlanish bilan sig'imi o'zgaruvchi diod.", usedFor: "FM tyunerlarda." },
+            { type: 'PIN_DIODE', cat: 'diodes', name: 'PIN Diod', code: 'VDP', defaultVal: 0.7, unit: 'V', formula: 'RF Switch', pins: [{ id: 'a', x: -40, y: 0, label: 'A' }, { id: 'b', x: 40, y: 0, label: 'K' }], does: "Yuqori chastotali signallarni boshqaradi.", usedFor: "Antenna kommutatorlarida." },
+            { type: 'SCR', cat: 'diodes', name: 'Tiristor (SCR)', code: 'VS', defaultVal: 1.2, unit: 'Vgt', formula: 'Ig > Igt → ON', pins: [{ id: 'a', x: -40, y: 0, label: 'A' }, { id: 'k', x: 40, y: 0, label: 'K' }, { id: 'g', x: 0, y: 35, label: 'G' }], does: "Boshqaruv elektrodidan impuls berganda ochiladi.", usedFor: "Quvvat regulyatorlarida." },
+            { type: 'DIAC', cat: 'diodes', name: 'DIAC Dinistor', code: 'VDD', defaultVal: 30, unit: 'Vbo', formula: '|U| > 30V → ON', pins: [{ id: 'a', x: -40, y: 0, label: 'MT1' }, { id: 'b', x: 40, y: 0, label: 'MT2' }], does: "30V da ochilib boshqaruv impulsi beradi.", usedFor: "Simistor (TRIAC) boshqaruvida." },
+            { type: 'TRIAC', cat: 'diodes', name: 'TRIAC Simistor', code: 'VDT', defaultVal: 1.5, unit: 'Vgt', formula: 'AC Faza Boshqaruvi', pins: [{ id: 'a', x: -40, y: 0, label: 'MT1' }, { id: 'k', x: 40, y: 0, label: 'MT2' }, { id: 'g', x: 0, y: 35, label: 'G' }], does: "O'zgaruvchan tok quvvatini boshqaradi.", usedFor: "Dimmerlar va motor regulyatorlarida." },
+
+            { type: 'NPN', cat: 'transistors', name: 'NPN Tranzistor', code: 'VT', defaultVal: 100, unit: 'β', formula: 'Ic = β · Ib', pins: [{ id: 'b', x: -40, y: 0, label: 'B' }, { id: 'c', x: 20, y: -35, label: 'C' }, { id: 'e', x: 20, y: 35, label: 'E' }], does: "Kichik baza toki bilan katta tokni boshqaradi.", usedFor: "Kuchaytirgich va kalitlarda." },
+            { type: 'PNP', cat: 'transistors', name: 'PNP Tranzistor', code: 'VT', defaultVal: 100, unit: 'β', formula: 'Ie = Ib + Ic', pins: [{ id: 'b', x: -40, y: 0, label: 'B' }, { id: 'e', x: 20, y: -35, label: 'E' }, { id: 'c', x: 20, y: 35, label: 'C' }], does: "P-N-P o'tishli bipolyar tranzistor.", usedFor: "Yuqori yelkali kalitlarda." },
+            { type: 'NJFET', cat: 'transistors', name: 'N-JFET Maydon', code: 'VTJ', defaultVal: -2.5, unit: 'Vp', formula: 'Id = Idss(1-Vgs/Vp)²', pins: [{ id: 'g', x: -40, y: 0, label: 'G' }, { id: 'd', x: 20, y: -35, label: 'D' }, { id: 's', x: 20, y: 35, label: 'S' }], does: "Yuqori kirish qarshilikli maydon tranzistori.", usedFor: "Mikrofon kuchaytirgichlarida." },
+            { type: 'PJFET', cat: 'transistors', name: 'P-JFET Maydon', code: 'VTJ', defaultVal: 2.5, unit: 'Vp', formula: 'Vgs > 0 → OFF', pins: [{ id: 'g', x: -40, y: 0, label: 'G' }, { id: 'd', x: 20, y: -35, label: 'D' }, { id: 's', x: 20, y: 35, label: 'S' }], does: "P-kanalli maydon tranzistori.", usedFor: "Analog kommutatorlarda." },
+            { type: 'NMOS', cat: 'transistors', name: 'N-MOSFET', code: 'VTM', defaultVal: 3.0, unit: 'Vth', formula: 'Vgs > Vth → ON', pins: [{ id: 'g', x: -40, y: 0, label: 'G' }, { id: 'd', x: 20, y: -35, label: 'D' }, { id: 's', x: 20, y: 35, label: 'S' }], does: "Kuchlanish bilan boshqariladigan kuch tranzistori.", usedFor: "Invertor va motor drayverlarida." },
+            { type: 'PMOS', cat: 'transistors', name: 'P-MOSFET', code: 'VTM', defaultVal: -3.0, unit: 'Vth', formula: 'Vgs < Vth → ON', pins: [{ id: 'g', x: -40, y: 0, label: 'G' }, { id: 'd', x: 20, y: -35, label: 'D' }, { id: 's', x: 20, y: 35, label: 'S' }], does: "P-kanalli MOSFET kalit tranzistor.", usedFor: "Quvvatni uzib-ulash sxemalarida." },
+            { type: 'IGBT', cat: 'transistors', name: 'IGBT Tranzistor', code: 'VTI', defaultVal: 4.5, unit: 'Vge', formula: 'High Power Switch', pins: [{ id: 'g', x: -40, y: 0, label: 'G' }, { id: 'c', x: 20, y: -35, label: 'C' }, { id: 'e', x: 20, y: 35, label: 'E' }], does: "Yuqori kuchlanish va katta toklar uchun kuch tranzistori.", usedFor: "Payvandlash apparatlari va invertorlarda." },
+            { type: 'DARLINGTON', cat: 'transistors', name: 'Darlington Juftligi', code: 'VTD', defaultVal: 1000, unit: 'β', formula: 'β_total = β1 · β2', pins: [{ id: 'b', x: -40, y: 0, label: 'B' }, { id: 'c', x: 20, y: -35, label: 'C' }, { id: 'e', x: 20, y: 35, label: 'E' }], does: "Ikki tranzistor kaskadi (kuchaytirish 1000+).", usedFor: "Rele va qadamli motorlarni boshqarishda." },
+            { type: 'UJT', cat: 'transistors', name: 'Bir O‘tishli (UJT)', code: 'VTU', defaultVal: 0.6, unit: 'η', formula: 'Vp = η·Vbb + 0.7', pins: [{ id: 'e', x: -40, y: 0, label: 'E' }, { id: 'b2', x: 20, y: -35, label: 'B2' }, { id: 'b1', x: 20, y: 35, label: 'B1' }], does: "Relaksatsion generatorlar tranzistori.", usedFor: "Tiristorlarga impuls berishda." },
+
+            { type: 'OPAMP_741', cat: 'analog_ic', name: 'LM741 Op-Amp', code: 'DA1', defaultVal: 10, unit: 'Gain', formula: 'Ku = -Rf/Rin', pins: [{ id: 'in_p', x: -40, y: -15, label: '+' }, { id: 'in_n', x: -40, y: 15, label: '-' }, { id: 'out', x: 40, y: 0, label: 'OUT' }], does: "Universal operatsion kuchaytirgich.", usedFor: "Audio kuchaytirgich va filtrlarda." },
+            { type: 'LM358', cat: 'analog_ic', name: 'LM358 Dual OpAmp', code: 'DA2', defaultVal: 20, unit: 'Gain', formula: 'U_out = Ku(U+ - U-)', pins: [{ id: 'in_p', x: -40, y: -15, label: '+' }, { id: 'in_n', x: -40, y: 15, label: '-' }, { id: 'out', x: 40, y: 0, label: 'OUT' }], does: "Bir qutbli manbada ishlovchi qo'sh OpAmp.", usedFor: "Sensor signallarini kuchaytirishda." },
+            { type: 'LM339', cat: 'analog_ic', name: 'LM339 Komparator', code: 'DA3', defaultVal: 2.5, unit: 'Vref', formula: 'U+ > U- → HIGH', pins: [{ id: 'in_p', x: -40, y: -15, label: '+' }, { id: 'in_n', x: -40, y: 15, label: '-' }, { id: 'out', x: 40, y: 0, label: 'OUT' }], does: "Ikki kuchlanishni solishtiruvchi mikrosxema.", usedFor: "Termostat va chegara datchiklarida." },
+            { type: 'NE555', cat: 'analog_ic', name: 'NE555 Taymer', code: 'DD5', defaultVal: 5, unit: 'Hz', formula: 'f = 1.44/((R1+2R2)C)', pins: [{ id: 'vcc', x: -40, y: -20, label: 'VCC' }, { id: 'trig', x: -40, y: 0, label: 'TRG' }, { id: 'gnd', x: -40, y: 20, label: 'GND' }, { id: 'out', x: 40, y: 0, label: 'OUT' }], does: "To'rtburchak impulslar generatori.", usedFor: "Taymerlar va PWM regulyatorlarda." },
+            { type: 'VREG_7805', cat: 'analog_ic', name: '7805 (+5V Reg)', code: 'DA5', defaultVal: 5, unit: 'V', formula: 'U_out = +5.0 V', pins: [{ id: 'in', x: -40, y: 0, label: 'IN' }, { id: 'gnd', x: 0, y: 30, label: 'GND' }, { id: 'out', x: 40, y: 0, label: 'OUT' }], does: "Barqaror +5V kuchlanish beradi.", usedFor: "Mikrokontroller quvvat manbaida." },
+            { type: 'LM317', cat: 'analog_ic', name: 'LM317 Regulyator', code: 'DA6', defaultVal: 9, unit: 'V', formula: 'U = 1.25(1+R2/R1)', pins: [{ id: 'in', x: -40, y: 0, label: 'IN' }, { id: 'gnd', x: 0, y: 30, label: 'ADJ' }, { id: 'out', x: 40, y: 0, label: 'OUT' }], does: "Chiqish kuchlanishi sozlanadigan stabilizator.", usedFor: "Laboratoriya ta'minot bloklarida." },
+
+            { type: 'ADC', cat: 'mixed_ic', name: '4-bit ADC', code: 'ADC', defaultVal: 5, unit: 'Vref', formula: 'Code = (U/Vref)·15', pins: [{ id: 'ain', x: -40, y: 0, label: 'AIN' }, { id: 'd0', x: 40, y: -21, label: 'D0' }, { id: 'd3', x: 40, y: 21, label: 'D3' }], does: "Analog signalni raqamli kodga o'giradi.", usedFor: "Raqamli o'lchov asboblarida." },
+            { type: 'DAC', cat: 'mixed_ic', name: '4-bit DAC', code: 'DAC', defaultVal: 5, unit: 'Vref', formula: 'U = (Code/16)·Vref', pins: [{ id: 'd0', x: -40, y: -21, label: 'D0' }, { id: 'aout', x: 40, y: 0, label: 'AOUT' }], does: "Raqamli kodni analog kuchlanishga aylantiradi.", usedFor: "Ovoz kartalarida." },
+            { type: 'MONOSTABLE', cat: 'mixed_ic', name: 'Bir Vibrator', code: 'MONO', defaultVal: 100, unit: 'ms', formula: 'tw = 0.7 · R · C', pins: [{ id: 'trg', x: -40, y: 0, label: 'TRG' }, { id: 'q', x: 40, y: 0, label: 'Q' }], does: "Bitta kirish signaliga aniq uzunlikdagi impuls beradi.", usedFor: "Tugma titrashini yo'qotishda." },
+            { type: 'SCHMITT', cat: 'mixed_ic', name: 'Shmitt Triggeri', code: 'ST', defaultVal: 2.5, unit: 'Vh', formula: 'Gisterezis Uth+/Uth-', pins: [{ id: 'in1', x: -40, y: 0, label: 'IN' }, { id: 'out', x: 40, y: 0, label: 'OUT' }], does: "Sekin signalni keskin to'rtburchak impulsga aylantiradi.", usedFor: "Raqamli signalni tozalashda." },
+            { type: 'PLL_4046', cat: 'mixed_ic', name: 'CD4046 PLL', code: 'PLL', defaultVal: 10, unit: 'kHz', formula: 'f_out = N · f_in', pins: [{ id: 'in1', x: -40, y: 0, label: 'FIN' }, { id: 'out', x: 40, y: 0, label: 'VCO' }], does: "Chastota va fazani avtomatik sinxronlaydi.", usedFor: "Chastota sintezatorlarida." },
+
+            { type: 'FF_D', cat: 'digital_ic', name: 'D-Trigger', code: 'FFD', defaultVal: 1, unit: 'Bit', formula: 'Q(n+1) = D', pins: [{ id: 'd', x: -40, y: -15, label: 'D' }, { id: 'clk', x: -40, y: 15, label: 'CLK' }, { id: 'q', x: 40, y: -15, label: 'Q' }], does: "1 bit ma'lumotni eslab qoladi.", usedFor: "Registr va xotira kataklarida." },
+            { type: 'FF_JK', cat: 'digital_ic', name: 'JK-Trigger', code: 'FFJK', defaultVal: 1, unit: 'Bit', formula: 'J=1,K=1 → Toggle', pins: [{ id: 'j', x: -40, y: -15, label: 'J' }, { id: 'clk', x: -40, y: 0, label: 'CLK' }, { id: 'k', x: -40, y: 15, label: 'K' }, { id: 'q', x: 40, y: -15, label: 'Q' }], does: "Universal trigger (saqlash, yozish, inversiya).", usedFor: "Sinxron hisoblagichlarda." },
+            { type: 'FF_RS', cat: 'digital_ic', name: 'RS-Trigger', code: 'FFRS', defaultVal: 1, unit: 'Bit', formula: 'S=1→Q=1, R=1→Q=0', pins: [{ id: 's', x: -40, y: -15, label: 'S' }, { id: 'r', x: -40, y: 15, label: 'R' }, { id: 'q', x: 40, y: -15, label: 'Q' }], does: "Set va Reset kirishli xotira elementi.", usedFor: "Holatni qulflashda." },
+            { type: 'COUNTER', cat: 'digital_ic', name: '4-bit Counter', code: 'CNT', defaultVal: 4, unit: 'Bit', formula: 'N = 0..15', pins: [{ id: 'clk', x: -40, y: -15, label: 'CLK' }, { id: 'q0', x: 40, y: -21, label: 'Q0' }, { id: 'q3', x: 40, y: 21, label: 'Q3' }], does: "Impulslarni sanovchi hisoblagich.", usedFor: "Raqamli soatlarda." },
+            { type: 'SHIFT_REG', cat: 'digital_ic', name: 'Siljitish Registri', code: 'SRG', defaultVal: 8, unit: 'Bit', formula: 'Serial → Parallel', pins: [{ id: 'din', x: -40, y: -15, label: 'DIN' }, { id: 'clk', x: -40, y: 15, label: 'CLK' }, { id: 'q0', x: 40, y: 0, label: 'Q0..Q7' }], does: "Ketma-ket kodni parallel kodga o'giradi.", usedFor: "LED matritsalarini boshqarishda." },
+            { type: 'MUX_4', cat: 'digital_ic', name: '4→1 Multipleksor', code: 'MUX', defaultVal: 4, unit: 'CH', formula: 'Y = D[S1,S0]', pins: [{ id: 'd0', x: -40, y: -15, label: 'D0' }, { id: 'd1', x: -40, y: 15, label: 'D1' }, { id: 'y', x: 40, y: 0, label: 'Y' }], does: "Bir nechta kirishdan bittasini chiqishga ulaydi.", usedFor: "Ma'lumot kommutatsiyasida." },
+            { type: 'DECODER', cat: 'digital_ic', name: 'BCD → 7-Seg Deshifrator', code: 'DEC', defaultVal: 7, unit: 'Seg', formula: 'BCD → a..g', pins: [{ id: 'd0', x: -40, y: -15, label: 'D0' }, { id: 'd3', x: -40, y: 15, label: 'D3' }, { id: 'a', x: 40, y: 0, label: 'SEG' }], does: "Ikkilik kodni 7-segmentli indikator kodiga o'giradi.", usedFor: "Raqamli displeylarda." },
+
+            { type: 'AND', cat: 'logic', name: 'AND (VA)', code: 'AND', defaultVal: 5, unit: 'V', formula: 'Y = A · B', pins: [{ id: 'in1', x: -40, y: -15, label: 'A' }, { id: 'in2', x: -40, y: 15, label: 'B' }, { id: 'out', x: 40, y: 0, label: 'Y' }], does: "Ikkala kirish '1' bo'lganda '1' beradi.", usedFor: "Raqamli mantiqiy sxemalarda." },
+            { type: 'OR', cat: 'logic', name: 'OR (YOKI)', code: 'OR', defaultVal: 5, unit: 'V', formula: 'Y = A + B', pins: [{ id: 'in1', x: -40, y: -15, label: 'A' }, { id: 'in2', x: -40, y: 15, label: 'B' }, { id: 'out', x: 40, y: 0, label: 'Y' }], does: "Kamida bitta kirish '1' bo'lsa '1' beradi.", usedFor: "Signal birlashtirishda." },
+            { type: 'NOT', cat: 'logic', name: 'NOT (EMAS)', code: 'NOT', defaultVal: 5, unit: 'V', formula: 'Y = Ā', pins: [{ id: 'in1', x: -40, y: 0, label: 'A' }, { id: 'out', x: 40, y: 0, label: 'Ȳ' }], does: "Signalni teskarisiga o'giradi.", usedFor: "Inversiya amallarida." },
+            { type: 'NAND', cat: 'logic', name: 'NAND (VA-EMAS)', code: 'NAND', defaultVal: 5, unit: 'V', formula: 'Y = !(A · B)', pins: [{ id: 'in1', x: -40, y: -15, label: 'A' }, { id: 'in2', x: -40, y: 15, label: 'B' }, { id: 'out', x: 40, y: 0, label: 'Y' }], does: "Universal bazis mantiqiy elementi.", usedFor: "Barcha raqamli sxemalarni qurishda." },
+            { type: 'NOR', cat: 'logic', name: 'NOR (YOKI-EMAS)', code: 'NOR', defaultVal: 5, unit: 'V', formula: 'Y = !(A + B)', pins: [{ id: 'in1', x: -40, y: -15, label: 'A' }, { id: 'in2', x: -40, y: 15, label: 'B' }, { id: 'out', x: 40, y: 0, label: 'Y' }], does: "Ikkala kirish '0' bo'lgandagina '1' chiqaradi.", usedFor: "Triggerlar yasashda." },
+            { type: 'XOR', cat: 'logic', name: 'XOR', code: 'XOR', defaultVal: 5, unit: 'V', formula: 'Y = A ⊕ B', pins: [{ id: 'in1', x: -40, y: -15, label: 'A' }, { id: 'in2', x: -40, y: 15, label: 'B' }, { id: 'out', x: 40, y: 0, label: 'Y' }], does: "Kirishlar farq qilganda '1' chiqaradi.", usedFor: "Ikkilik qo'shuvchilarda." },
+            { type: 'XNOR', cat: 'logic', name: 'XNOR (Tenglik)', code: 'XNOR', defaultVal: 5, unit: 'V', formula: 'Y = !(A ⊕ B)', pins: [{ id: 'in1', x: -40, y: -15, label: 'A' }, { id: 'in2', x: -40, y: 15, label: 'B' }, { id: 'out', x: 40, y: 0, label: 'Y' }], does: "Kirishlar teng bo'lganda '1' beradi.", usedFor: "Raqamli komparatorlarda." },
+            { type: 'BUFFER', cat: 'logic', name: 'Buffer Kuchaytirgich', code: 'BUF', defaultVal: 5, unit: 'V', formula: 'Y = A', pins: [{ id: 'in1', x: -40, y: 0, label: 'A' }, { id: 'out', x: 40, y: 0, label: 'Y' }], does: "Raqamli signalning yuklama qobiliyatini oshiradi.", usedFor: "Uzun shinalarda." },
+
+            { type: 'VOLTMETER', cat: 'indicators', name: 'Voltmetr (V)', code: 'PV', defaultVal: 0, unit: 'V', formula: 'Parallel', pins: [{ id: 'a', x: -40, y: 0, label: '+' }, { id: 'b', x: 40, y: 0, label: '-' }], does: "Kuchlanishni o'lchaydi.", usedFor: "Zanjir kuchlanishini nazorat qilishda." },
+            { type: 'AMMETER', cat: 'indicators', name: 'Ampermetr (A)', code: 'PA', defaultVal: 0, unit: 'mA', formula: 'Ketma-ket', pins: [{ id: 'a', x: -40, y: 0, label: '+' }, { id: 'b', x: 40, y: 0, label: '-' }], does: "Tok kuchini o'lchaydi.", usedFor: "Yuklama tokini aniqlashda." },
+            { type: 'BULB', cat: 'indicators', name: 'Lampa', code: 'EL', defaultVal: 12, unit: 'V', formula: 'P = U² / R', pins: [{ id: 'a', x: -40, y: 0, label: '1' }, { id: 'b', x: 40, y: 0, label: '2' }], does: "Tok o'tganda yorug'lik beradi.", usedFor: "Yoritish sxemalarida." },
+            { type: 'LED_G', cat: 'indicators', name: 'Yashil LED', code: 'HLG', defaultVal: 2.1, unit: 'V', formula: 'Uf ≈ 2.1 V', pins: [{ id: 'a', x: -40, y: 0, label: 'A+' }, { id: 'b', x: 40, y: 0, label: 'K-' }], does: "Yashil nur taratuvchi indikator.", usedFor: "Ishchi holatni ko'rsatishda." },
+            { type: 'LED_Y', cat: 'indicators', name: 'Sariq LED', code: 'HLY', defaultVal: 2.0, unit: 'V', formula: 'Uf ≈ 2.0 V', pins: [{ id: 'a', x: -40, y: 0, label: 'A+' }, { id: 'b', x: 40, y: 0, label: 'K-' }], does: "Sariq nur taratuvchi indikator.", usedFor: "Ogohlantirish signallarida." },
+            { type: 'PROBE_IND', cat: 'indicators', name: 'Mantiqiy Prob', code: 'PRB', defaultVal: 2.5, unit: 'V', formula: 'U > 2.5V → ON', pins: [{ id: 'a', x: -40, y: 0, label: 'IN' }], does: "Nuqtada 1 yoki 0 borligini ko'rsatadi.", usedFor: "Raqamli sxemalarni tekshirishda." },
+            { type: 'HEX_DISP', cat: 'indicators', name: '7-Segment Tablo', code: 'HG', defaultVal: 0, unit: 'Hex', formula: '4-bit → 0..F', pins: [{ id: 'd0', x: -40, y: -21, label: 'D0' }, { id: 'd1', x: -40, y: -7, label: 'D1' }, { id: 'd2', x: -40, y: 7, label: 'D2' }, { id: 'd3', x: -40, y: 21, label: 'D3' }], does: "0 dan F gacha raqamlarni ko'rsatadi.", usedFor: "Raqamli tablolarda." },
+            { type: 'BUZZER', cat: 'indicators', name: 'Zummer (Signal)', code: 'HA', defaultVal: 5, unit: 'V', formula: 'f ≈ 2.4 kHz', pins: [{ id: 'a', x: -40, y: 0, label: '+' }, { id: 'b', x: 40, y: 0, label: '-' }], does: "Tovushli ogohlantirish signali beradi.", usedFor: "Signallash tizimlarida." },
+            { type: 'MOTOR', cat: 'indicators', name: 'DC Dvigatel', code: 'M', defaultVal: 120, unit: 'Ω', formula: 'n ∝ U / Φ', pins: [{ id: 'a', x: -40, y: 0, label: '+' }, { id: 'b', x: 40, y: 0, label: '-' }], does: "Elektr energiyasini mexanik aylanishga o'giradi.", usedFor: "Robototexnikada." },
+
+            { type: 'CTRL_GAIN', cat: 'controls', name: 'Kuchaytirgich (K)', code: 'K', defaultVal: 2.5, unit: '×K', formula: 'U_out = K·U_in', pins: [{ id: 'in1', x: -40, y: 0, label: 'IN' }, { id: 'out', x: 40, y: 0, label: 'OUT' }], does: "Signalni K marta kuchaytiradi.", usedFor: "PID rostlagichlarda." },
+            { type: 'CTRL_INT', cat: 'controls', name: 'Integrator (∫)', code: 'INT', defaultVal: 1, unit: 'Ki', formula: 'y = Ki·∫udt', pins: [{ id: 'in1', x: -40, y: 0, label: 'IN' }, { id: 'out', x: 40, y: 0, label: 'OUT' }], does: "Signalni vaqt bo'yicha integrallaydi.", usedFor: "Avtomatik boshqaruvda." },
+            { type: 'CTRL_DIFF', cat: 'controls', name: 'Differensiator (d/dt)', code: 'DIF', defaultVal: 1, unit: 'Kd', formula: 'y = Kd·du/dt', pins: [{ id: 'in1', x: -40, y: 0, label: 'IN' }, { id: 'out', x: 40, y: 0, label: 'OUT' }], does: "Signal o'zgarish tezligini aniqlaydi.", usedFor: "Tezkor rostlashda." },
+            { type: 'CTRL_SUM', cat: 'controls', name: 'Summator (Σ)', code: 'SUM', defaultVal: 1, unit: 'Σ', formula: 'Y = X1 + X2', pins: [{ id: 'in1', x: -40, y: -15, label: '+' }, { id: 'in2', x: -40, y: 15, label: '+' }, { id: 'out', x: 40, y: 0, label: 'OUT' }], does: "Ikki boshqaruv signalini qo'shadi.", usedFor: "Teskari aloqa zanjirida." },
+            { type: 'CTRL_LIM', cat: 'controls', name: 'Cheklagich (Limiter)', code: 'LIM', defaultVal: 5, unit: 'Vmax', formula: '-Vmax ≤ U ≤ +Vmax', pins: [{ id: 'in1', x: -40, y: 0, label: 'IN' }, { id: 'out', x: 40, y: 0, label: 'OUT' }], does: "Signalni belgilangan chegarada ushlab turadi.", usedFor: "To'yinishdan himoyalashda." },
+            { type: 'VCVS', cat: 'controls', name: 'VCVS Manba', code: 'E', defaultVal: 2, unit: 'V/V', formula: 'U_out = μ · U_in', pins: [{ id: 'in1', x: -40, y: 0, label: 'IN' }, { id: 'out', x: 40, y: 0, label: 'OUT' }], does: "Kuchlanish bilan boshqariladigan kuchlanish manbai.", usedFor: "Kuchaytirgich modellarida." },
+
+            { type: 'FUSE', cat: 'misc', name: 'Saqlagich (Fuse)', code: 'FU', defaultVal: 1.0, unit: 'A', formula: 'I > I_nom → OPEN', pins: [{ id: 'a', x: -40, y: 0, label: '1' }, { id: 'b', x: 40, y: 0, label: '2' }], does: "Qisqa tutashuvda zanjirni uzib himoyalaydi.", usedFor: "Barcha elektr jihozlar kirishida." },
+            { type: 'XTAL', cat: 'misc', name: 'Kvars Rezonator', code: 'ZQ', defaultVal: 16, unit: 'MHz', formula: 'f0 = 16 MHz', pins: [{ id: 'a', x: -40, y: 0, label: '1' }, { id: 'b', x: 40, y: 0, label: '2' }], does: "Barqaror takt chastotasi beradi.", usedFor: "Mikrokontrollerlarda." },
+            { type: 'OPTO', cat: 'misc', name: 'Optron (PC817)', code: 'UOP', defaultVal: 100, unit: '%', formula: 'Galvanic Isolation', pins: [{ id: 'a', x: -40, y: -15, label: 'A' }, { id: 'k', x: -40, y: 15, label: 'K' }, { id: 'c', x: 40, y: -15, label: 'C' }, { id: 'e', x: 40, y: 15, label: 'E' }], does: "Signalni yorug'lik orqali elektr izolyatsiya bilan uzatadi.", usedFor: "Yuqori kuchlanish himoyasida." },
+            { type: 'DC_CONV', cat: 'misc', name: 'DC-DC Konvertor', code: 'DC', defaultVal: 12, unit: 'V', formula: 'η ≈ 92%', pins: [{ id: 'in', x: -40, y: 0, label: 'IN' }, { id: 'out', x: 40, y: 0, label: 'OUT' }], does: "O'zgarmas kuchlanish darajasini o'zgartiradi.", usedFor: "Batareyali qurilmalarda." },
+            { type: 'TLINE', cat: 'misc', name: 'Uzun Liniya (50Ω)', code: 'W', defaultVal: 50, unit: 'Ω', formula: 'Z0 = √(L/C)', pins: [{ id: 'a', x: -40, y: 0, label: '1' }, { id: 'b', x: 40, y: 0, label: '2' }], does: "Koaksial kabel to'lqin qarshiligini modellashtiradi.", usedFor: "Yuqori chastotali liniyalarda." },
+            { type: 'SUBCKT', cat: 'misc', name: 'Subcircuit Blok', code: 'SUB', defaultVal: 1, unit: 'Mod', formula: 'Hierarchic Block', pins: [{ id: 'in1', x: -40, y: 0, label: 'IN' }, { id: 'out', x: 40, y: 0, label: 'OUT' }], does: "Murakkab sxemani bitta modulga birlashtiradi.", usedFor: "Katta loyihalarda." },
+            { type: 'TEXT_BOX', cat: 'misc', name: 'Matn Yozuvi', code: 'TXT', defaultVal: 0, unit: 'Text', text: 'ElectroLab UZ', formula: 'Label', pins: [], does: "Sxemaga izoh yozish.", usedFor: "Chizmalarni nomlashda." },
+
+            { type: 'INST_DMM', cat: 'instruments', name: 'Multimetr (XMM)', code: 'XMM', defaultVal: 0, unit: 'V', formula: 'V / A / Ω', pins: [{ id: 'a', x: -40, y: 0, label: '+' }, { id: 'b', x: 40, y: 0, label: '-' }], does: "Kuchlanish, tok va qarshilikni o'lchaydi.", usedFor: "Sxemani tekshirishda." },
+            { type: 'INST_FGEN', cat: 'instruments', name: 'Generator (XFG)', code: 'XFG', defaultVal: 10, unit: 'Vp', freq: 50, wave: 'sine', formula: 'Sin/Tri/Sqr', pins: [{ id: 'p', x: -40, y: 0, label: '+' }, { id: 'n', x: 40, y: 0, label: 'COM' }], does: "Sinus, uchburchak va impuls signallari beradi.", usedFor: "Filtrlarni sinashda." },
+            { type: 'INST_OSC', cat: 'instruments', name: 'Ossillograf (XSC)', code: 'XSC', defaultVal: 50, unit: 'Hz', formula: 'U(t)', pins: [{ id: 'a', x: -40, y: -15, label: 'CH A' }, { id: 'b', x: -40, y: 15, label: 'CH B' }, { id: 'g', x: 40, y: 0, label: 'GND' }], does: "Signal to'lqin shaklini ekranda ko'rsatadi.", usedFor: "Signal tahlilida." },
+            { type: 'INST_BODE', cat: 'instruments', name: 'Bode Plotter', code: 'XBP', defaultVal: 100, unit: 'kHz', formula: 'ACHX', pins: [{ id: 'a', x: -40, y: 0, label: 'IN' }, { id: 'b', x: 40, y: 0, label: 'OUT' }], does: "Chastota xarakteristikasini chizadi.", usedFor: "Kuchaytirgich tahlilida." },
+            { type: 'INST_WGEN', cat: 'instruments', name: 'Word Gen (01X)', code: 'XWG', defaultVal: 5, unit: 'V', formula: '01X Binary', pins: [{ id: 'd0', x: 40, y: -21, label: 'D0' }, { id: 'd1', x: 40, y: -7, label: 'D1' }, { id: 'd2', x: 40, y: 7, label: 'D2' }, { id: 'd3', x: 40, y: 21, label: 'D3' }], does: "Ikkilik raqamli signallar beradi.", usedFor: "Raqamli sxemalarda." },
+            { type: 'INST_LOGIC', cat: 'instruments', name: 'Logic Analyzer', code: 'XLA', defaultVal: 8, unit: 'CH', formula: '0/1 Timing', pins: [{ id: 'c0', x: -40, y: -21, label: 'CH0' }, { id: 'c3', x: -40, y: 21, label: 'CH3' }], does: "Mantiqiy impulslar diagrammasini ko'rsatadi.", usedFor: "Triggerlar tahlilida." },
+            { type: 'INST_LCONV', cat: 'instruments', name: 'Logic Converter', code: 'XLC', defaultVal: 1, unit: 'Bool', formula: 'Haqiqat Jadvali', pins: [{ id: 'a', x: -40, y: -15, label: 'A' }, { id: 'b', x: -40, y: 15, label: 'B' }, { id: 'y', x: 40, y: 0, label: 'Y' }], does: "Haqiqat jadvalini mantiqiy formulaga aylantiradi.", usedFor: "Bul algebrasida." }
+        ];
+
+        let activeEwbCat = 'sources';
+        let activeEncycCat = 'all';
+        let currentSchemeTitle = '1. LED + Rezistor';
+        let builderTool = 'select';
+        let boardComponents = [];
+        let boardWires = [];
+        let selectedCompId = null;
+        let selectedWireId = null;
+        let draggingCompId = null;
+        let dragOffset = { x: 0, y: 0 };
+        let pendingWireStart = null;
+        let probePins = [];
+        let isSimRunning = false;
+        let simTimer = null;
+        let clockTick = 0;
+        let wordGenByte = 5;
+        let oscAnimFrame = null;
+        let canvasZoom = 1.0;
+        let simResults = { activeWires: new Set(), compStates: {}, nodeVoltages: {}, vcc: 0, currentMa: 0, req: 0, powerMw: 0, statusMsg: '' };
+
+        function zoomCanvas(delta) {
+            canvasZoom = Math.max(0.7, Math.min(2.0, +(canvasZoom + delta).toFixed(2)));
+            const vbW = Math.round(880 / canvasZoom);
+            const vbH = Math.round(500 / canvasZoom);
+            const vbX = Math.round((880 - vbW) / 2);
+            const vbY = Math.round((500 - vbH) / 2);
+            document.getElementById('schematic-svg').setAttribute('viewBox', `${vbX} ${vbY} ${vbW} ${vbH}`);
+        }
+        function resetCanvasZoom() {
+            canvasZoom = 1.0;
+            document.getElementById('schematic-svg').setAttribute('viewBox', '0 0 880 500');
+        }
+
+        function updateTouchGuide(text, showCancel = false) {
+            const el = document.getElementById('touch-guide-text');
+            const btn = document.getElementById('cancel-wire-btn');
+            if (el) el.innerHTML = text;
+            if (btn) btn.classList.toggle('hidden', !showCancel);
+        }
+
+        function cancelPendingWire() {
+            pendingWireStart = null;
+            document.getElementById('temp-wire-layer').innerHTML = '';
+            updateTouchGuide(`<i class="fa-solid fa-hand-pointer mr-1"></i> Barmoq bilan detalni ushlab suring yoki sariq nuqtaga tegib sim ulang.`);
+            renderBoard();
+        }
+
+        function switchMainTab(tab) {
+            ['cad', 'encyclopedia', 'presets', 'kahoot', 'author'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+                const btn = document.getElementById(`tab-btn-${t}`);
+                const activeStyles = {
+                    cad: 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40',
+                    presets: 'bg-amber-500/20 text-amber-300 border border-amber-500/40',
+                    encyclopedia: 'bg-blue-500/20 text-blue-300 border border-blue-500/40',
+                    kahoot: 'bg-purple-500/20 text-purple-300 border border-purple-500/40',
+                    author: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                };
+                btn.className = (t === tab)
+                    ? `py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold ${activeStyles[t]}`
+                    : 'py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold theme-muted';
+            });
+            if (tab === 'encyclopedia') renderEncyclopedia();
+            if (tab === 'presets') renderPresetsPage();
+            if (tab === 'kahoot') { refreshKahootBuilderSelect(); renderKahootQuizzesList(); }
+        }
+
+        const STORAGE_SCHEMES_KEY = 'electrolab_saved_schemes_v3';
+        function getSavedSchemes() { try { return JSON.parse(localStorage.getItem(STORAGE_SCHEMES_KEY) || '[]'); } catch { return []; } }
+        function updateSavedCountPill() { document.getElementById('saved-count-pill').textContent = getSavedSchemes().length; }
+        function openSaveSchematicModal() { document.getElementById('save-scheme-name-input').value = currentSchemeTitle; document.getElementById('modal-save-scheme').classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        function confirmSaveSchematic() {
+            const name = sanitizeSafeText(document.getElementById('save-scheme-name-input').value || 'Sxema', 60) || 'Sxema';
+            currentSchemeTitle = name;
+            document.getElementById('current-scheme-name-lbl').textContent = name;
+            const list = getSavedSchemes();
+            const entry = { id: 'sch_' + Date.now(), name, date: new Date().toLocaleDateString(), components: boardComponents, wires: boardWires };
+            const idx = list.findIndex(x => x.name === name);
+            if (idx >= 0) list[idx] = entry; else list.unshift(entry);
+            localStorage.setItem(STORAGE_SCHEMES_KEY, JSON.stringify(list.slice(0, 50)));
+            updateSavedCountPill();
+            closeModal('modal-save-scheme');
+        }
+
+        function openSavedListModal() {
+            const list = getSavedSchemes();
+            const box = document.getElementById('saved-schemes-container');
+            box.innerHTML = !list.length
+                ? `<div class="text-xs theme-muted text-center py-6">Hali saqlangan sxemalar yo'q.</div>`
+                : list.map(s => `
+                    <div class="theme-card border rounded-xl p-3 flex items-center justify-between gap-2">
+                        <div>
+                            <div class="font-extrabold text-xs text-cyan-400">${escapeHTML(s.name)}</div>
+                            <div class="text-[10px] theme-muted font-mono">${s.components?.length || 0} detal • ${escapeHTML(s.date)}</div>
+                        </div>
+                        <div class="flex gap-1.5">
+                            <button onclick="loadSavedSchematic('${escapeHTML(s.id)}')" class="px-3 py-2 rounded-lg bg-emerald-400 text-[#060913] text-xs font-extrabold">Ochish</button>
+                            <button onclick="deleteSavedSchematic('${escapeHTML(s.id)}')" class="px-2.5 py-2 rounded-lg bg-rose-500/20 text-rose-400 text-xs"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </div>`).join('');
+            document.getElementById('modal-saved-list').classList.remove('hidden');
+        }
+
+        function loadSavedSchematic(id) {
+            const found = getSavedSchemes().find(x => x.id === id);
+            if (!found) return;
+            boardComponents = found.components || [];
+            boardWires = found.wires || [];
+            currentSchemeTitle = found.name;
+            document.getElementById('current-scheme-name-lbl').textContent = found.name;
+            closeModal('modal-saved-list');
+            switchMainTab('cad');
+            if (isSimRunning) solveCircuit();
+            renderBoard();
+        }
+
+        function deleteSavedSchematic(id) {
+            localStorage.setItem(STORAGE_SCHEMES_KEY, JSON.stringify(getSavedSchemes().filter(x => x.id !== id)));
+            updateSavedCountPill();
+            openSavedListModal();
+        }
+
+        function exportCurrentSchemeJSON() {
+            const name = sanitizeSafeText(document.getElementById('save-scheme-name-input').value || currentSchemeTitle, 60) || 'Sxema';
+            const blob = new Blob([JSON.stringify({ app: 'ElectroLab_UZ', name, components: boardComponents, wires: boardWires }, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${name.replace(/[^a-zA-Z0-9_-]/g, '_')}.json`;
+            a.click();
+        }
+
+        function getMiniPartIconSVG(part) {
+            const colMap = { sources: '#FBBF24', basic: '#22D3EE', diodes: '#FB7185', transistors: '#34D399', instruments: '#F472B6', logic: '#C084FC' };
+            const col = colMap[part.cat] || '#38BDF8';
+            return `<svg viewBox="0 0 44 26" class="w-9 h-5 mx-auto">
+                <line x1="2" y1="13" x2="10" y2="13" stroke="#94A3B8" stroke-width="1.6"/>
+                <rect x="10" y="5" width="24" height="16" rx="4" fill="#060913" stroke="${col}" stroke-width="1.8"/>
+                <text x="22" y="16" text-anchor="middle" fill="${col}" font-size="8" font-family="monospace" font-weight="bold">${part.code}</text>
+                <line x1="34" y1="13" x2="42" y2="13" stroke="#94A3B8" stroke-width="1.6"/>
+            </svg>`;
+        }
+
+        function renderEwbRibbon() {
+            document.getElementById('ewb-category-bar').innerHTML = EWB_CATEGORIES.map(c => {
+                const active = c.id === activeEwbCat;
+                return `<button onclick="activeEwbCat='${c.id}'; renderEwbRibbon();"
+                    class="px-3 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 whitespace-nowrap active:scale-95 ${active ? c.activeBg + ' shadow-md' : 'theme-sub theme-text border ' + c.border}">
+                    <i class="fa-solid ${c.icon} ${active ? '' : c.color}"></i>
+                    <span>${c.short}</span>
+                </button>`;
+            }).join('');
+
+            const catParts = EWB_PARTS.filter(p => p.cat === activeEwbCat);
+            document.getElementById('ewb-popout-strip').innerHTML = catParts.map(p => `
+                <button onclick="addComponentToBoard('${p.type}')"
+                    class="theme-panel active:border-cyan-400 border rounded-xl px-3 py-2 flex flex-col items-center min-w-[74px] shrink-0 active:scale-95 transition">
+                    ${getMiniPartIconSVG(p)}
+                    <span class="text-[10px] font-mono font-bold theme-text mt-0.5 truncate max-w-[66px]">${p.code}</span>
+                </button>
+            `).join('');
+        }
+
+        function renderAllPartsTree() {
+            const q = (document.getElementById('palette-search')?.value || '').toLowerCase().trim();
+            const container = document.getElementById('palette-grid');
+            if (!container) return;
+            container.innerHTML = EWB_CATEGORIES.map(cat => {
+                const items = EWB_PARTS.filter(p => p.cat === cat.id && (!q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)));
+                if (!items.length) return '';
+                return `<details ${q || cat.id === activeEwbCat ? 'open' : ''} class="theme-card border rounded-xl overflow-hidden">
+                    <summary class="px-2.5 py-2 text-xs font-bold theme-text cursor-pointer flex items-center justify-between">
+                        <span><i class="fa-solid ${cat.icon} ${cat.color} mr-1.5"></i>${cat.title}</span>
+                        <span class="text-[10px] font-mono theme-muted">${items.length}</span>
+                    </summary>
+                    <div class="p-1.5 grid grid-cols-2 gap-1 border-t" style="border-color: var(--border-color)">
+                        ${items.map(p => `
+                            <button onclick="addComponentToBoard('${p.type}')" class="text-left p-2 rounded-lg theme-panel border">
+                                <div class="font-mono text-[10px] font-bold text-cyan-400">${p.code}</div>
+                                <div class="text-[10px] theme-text truncate">${p.name}</div>
+                            </button>`).join('')}
+                    </div>
+                </details>`;
+            }).join('');
+        }
+
+        function setBuilderTool(tool) {
+            builderTool = tool;
+            cancelPendingWire();
+            const styles = {
+                select: ['bg-sky-500 text-white shadow-md', 'theme-sub theme-text border'],
+                wire: ['bg-amber-400 text-[#060913] shadow-md', 'bg-amber-500/20 text-amber-300 border border-amber-500/40'],
+                probe: ['bg-pink-500 text-white shadow-md', 'bg-pink-500/20 text-pink-300 border border-pink-500/40']
+            };
+            ['select', 'wire', 'probe'].forEach(t => {
+                const btn = document.getElementById(`tool-${t}`);
+                btn.className = `px-3 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 shrink-0 ${t === tool ? styles[t][0] : styles[t][1]}`;
+            });
+            if (tool === 'wire') {
+                updateTouchGuide(`<i class="fa-solid fa-bezier-curve mr-1 text-amber-400"></i> <b>Sim ulash rejimi:</b> Avval 1-sariq nuqtaga, keyin 2-sariq nuqtaga bosing.`);
+            } else if (tool === 'probe') {
+                updateTouchGuide(`<i class="fa-solid fa-eye-dropper mr-1 text-pink-400"></i> <b>Shup rejimi:</b> Kuchlanish farqini o'lchash uchun 2 ta nuqtaga bosing.`);
+            } else {
+                updateTouchGuide(`<i class="fa-solid fa-hand-pointer mr-1"></i> Barmoq bilan detalni ushlab suring yoki sariq nuqtaga tegib sim ulang.`);
+            }
+        }
+
+        function addComponentToBoard(type) {
+            const def = EWB_PARTS.find(d => d.type === type);
+            if (!def) return;
+            const count = boardComponents.filter(c => c.type === type).length + 1;
+            const comp = {
+                id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+                type: def.type, cat: def.cat, code: def.code, label: `${def.code}${count}`,
+                x: 240 + ((boardComponents.length * 45) % 380),
+                y: 180 + ((boardComponents.length * 35) % 160),
+                rotation: 0, value: def.defaultVal, unit: def.unit, freq: def.freq || 50,
+                wave: def.wave || 'sine', text: def.text || 'ElectroLab UZ', closed: true
+            };
+            boardComponents.push(comp);
+            selectComponent(comp.id);
+            if (isSimRunning) solveCircuit();
+            renderBoard();
+        }
+
+        function rotateSelectedComp() {
+            const c = boardComponents.find(x => x.id === selectedCompId);
+            if (!c) return;
+            c.rotation = (c.rotation + 90) % 360;
+            renderBoard();
+        }
+
+        function deleteSelectedItem() {
+            if (selectedCompId) {
+                boardComponents = boardComponents.filter(c => c.id !== selectedCompId);
+                boardWires = boardWires.filter(w => w.fromComp !== selectedCompId && w.toComp !== selectedCompId);
+                selectedCompId = null;
+                selectComponent(null);
+            } else if (selectedWireId) {
+                boardWires = boardWires.filter(w => w.id !== selectedWireId);
+                selectedWireId = null;
+            }
+            if (isSimRunning) solveCircuit();
+            renderBoard();
+        }
+
+        function clearBoard() {
+            boardComponents = []; boardWires = []; probePins = []; selectedCompId = null;
+            cancelPendingWire();
+            selectComponent(null); renderBoard();
+        }
+
+        function getPinWorldPos(comp, pin) {
+            const rad = (comp.rotation * Math.PI) / 180;
+            const rx = Math.round(pin.x * Math.cos(rad) - pin.y * Math.sin(rad));
+            const ry = Math.round(pin.x * Math.sin(rad) + pin.y * Math.cos(rad));
+            return { x: comp.x + rx, y: comp.y + ry };
+        }
+
+        function renderComponentSymbolSVG(c) {
+            const st = simResults.compStates[c.id] || {};
+            const lit = isSimRunning && st.lit;
+            const active = isSimRunning && st.active;
+
+            switch (c.type) {
+                case 'DC_BAT':
+                    return `<line x1="-40" y1="0" x2="-8" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        <line x1="-8" y1="-16" x2="-8" y2="16" stroke="#FBBF24" stroke-width="4"/>
+                        <line x1="8" y1="-8" x2="8" y2="8" stroke="#22D3EE" stroke-width="4"/>
+                        <line x1="8" y1="0" x2="40" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        <text x="-20" y="-12" fill="#FBBF24" font-size="11" font-weight="bold">+</text>`;
+                case 'AC_SRC':
+                case 'INST_FGEN':
+                    return `<line x1="-40" y1="0" x2="-18" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        <circle cx="0" cy="0" r="18" fill="#060913" stroke="#22D3EE" stroke-width="2.5"/>
+                        <path d="M-10,0 Q-5,-11 0,0 T10,0" fill="none" stroke="#34D399" stroke-width="2.3"/>
+                        <line x1="18" y1="0" x2="40" y2="0" stroke="#94A3B8" stroke-width="2.6"/>`;
+                case 'VCC':
+                case 'VDD':
+                    return `<line x1="0" y1="30" x2="0" y2="0" stroke="#FB7185" stroke-width="2.6"/><polygon points="-12,0 12,0 0,-14" fill="#FB7185"/>`;
+                case 'GND':
+                    return `<line x1="0" y1="-30" x2="0" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        <line x1="-16" y1="0" x2="16" y2="0" stroke="#34D399" stroke-width="3"/>
+                        <line x1="-10" y1="6" x2="10" y2="6" stroke="#34D399" stroke-width="2.5"/>
+                        <line x1="-4" y1="12" x2="4" y2="12" stroke="#34D399" stroke-width="2"/>`;
+                case 'RES':
+                case 'FUSE':
+                    return `<line x1="-40" y1="0" x2="-20" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        <rect x="-20" y="-8" width="40" height="16" rx="2" fill="#060913" stroke="#22D3EE" stroke-width="2.5"/>
+                        ${c.type === 'FUSE' ? '<line x1="-20" y1="0" x2="20" y2="0" stroke="#FBBF24" stroke-width="2"/>' : ''}
+                        <line x1="20" y1="0" x2="40" y2="0" stroke="#94A3B8" stroke-width="2.6"/>`;
+                case 'POT':
+                    return `<line x1="-40" y1="0" x2="-20" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        <rect x="-20" y="-8" width="40" height="16" rx="2" fill="#060913" stroke="#22D3EE" stroke-width="2.5"/>
+                        <line x1="20" y1="0" x2="40" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        <line x1="0" y1="-30" x2="0" y2="-10" stroke="#FBBF24" stroke-width="2.5"/><polygon points="-4,-13 4,-13 0,-8" fill="#FBBF24"/>`;
+                case 'CAP':
+                case 'ECAP':
+                case 'VARCAP':
+                    return `<line x1="-40" y1="0" x2="-6" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        <line x1="-6" y1="-15" x2="-6" y2="15" stroke="#22D3EE" stroke-width="3.2"/>
+                        <line x1="6" y1="-15" x2="6" y2="15" stroke="#34D399" stroke-width="3.2"/>
+                        <line x1="6" y1="0" x2="40" y2="0" stroke="#94A3B8" stroke-width="2.6"/>`;
+                case 'IND':
+                case 'VARIND':
+                    return `<line x1="-40" y1="0" x2="-24" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        <path d="M-24,0 A6,6 0 0,1 -12,0 A6,6 0 0,1 0,0 A6,6 0 0,1 12,0 A6,6 0 0,1 24,0" fill="none" stroke="#FBBF24" stroke-width="2.6"/>
+                        <line x1="24" y1="0" x2="40" y2="0" stroke="#94A3B8" stroke-width="2.6"/>`;
+                case 'SW_SPST':
+                case 'PUSH_BTN':
+                    return `<line x1="-40" y1="0" x2="-15" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        <circle cx="-15" cy="0" r="4" fill="#22D3EE"/>
+                        <line x1="-15" y1="0" x2="15" y2="${c.closed ? 0 : -16}" stroke="${c.closed ? '#34D399' : '#FB7185'}" stroke-width="3.5"/>
+                        <circle cx="15" cy="0" r="4" fill="#22D3EE"/>
+                        <line x1="15" y1="0" x2="40" y2="0" stroke="#94A3B8" stroke-width="2.6"/>`;
+                case 'DIODE':
+                case 'ZENER':
+                case 'SCHOTTKY':
+                case 'VARICAP':
+                case 'PIN_DIODE':
+                    return `<line x1="-40" y1="0" x2="-12" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        <polygon points="-12,-12 -12,12 12,0" fill="#FB7185" stroke="#FB7185" stroke-width="2"/>
+                        <line x1="12" y1="-13" x2="12" y2="13" stroke="#22D3EE" stroke-width="3.2"/>
+                        <line x1="12" y1="0" x2="40" y2="0" stroke="#94A3B8" stroke-width="2.6"/>`;
+                case 'LED_R':
+                case 'LED_G':
+                case 'LED_Y': {
+                    const col = c.type === 'LED_G' ? '#34D399' : (c.type === 'LED_Y' ? '#FBBF24' : '#FB7185');
+                    return `<line x1="-40" y1="0" x2="-12" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        ${lit ? `<circle cx="0" cy="0" r="24" fill="${col}" opacity="0.4" filter="url(#neonGlow)"/>` : ''}
+                        <polygon points="-12,-12 -12,12 12,0" fill="${lit ? col : '#1E293B'}" stroke="${col}" stroke-width="2.2"/>
+                        <line x1="12" y1="-12" x2="12" y2="12" stroke="${col}" stroke-width="3.2"/>
+                        <line x1="12" y1="0" x2="40" y2="0" stroke="#94A3B8" stroke-width="2.6"/>`;
+                }
+                case 'BULB':
+                    return `<line x1="-40" y1="0" x2="-18" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        ${lit ? `<circle cx="0" cy="0" r="25" fill="#FBBF24" opacity="0.42" filter="url(#neonGlow)"/>` : ''}
+                        <circle cx="0" cy="0" r="18" fill="${lit ? '#F59E0B' : '#060913'}" stroke="#FBBF24" stroke-width="2.5"/>
+                        <line x1="-12" y1="-12" x2="12" y2="12" stroke="#FDE68A" stroke-width="2.2"/>
+                        <line x1="12" y1="-12" x2="-12" y2="12" stroke="#FDE68A" stroke-width="2.2"/>
+                        <line x1="18" y1="0" x2="40" y2="0" stroke="#94A3B8" stroke-width="2.6"/>`;
+                case 'NPN':
+                case 'PNP':
+                case 'NJFET':
+                case 'PJFET':
+                case 'NMOS':
+                case 'PMOS':
+                case 'IGBT':
+                case 'DARLINGTON':
+                case 'UJT':
+                    return `<circle cx="4" cy="0" r="22" fill="#060913" stroke="#34D399" stroke-width="2.2"/>
+                        <line x1="-40" y1="0" x2="-6" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        <line x1="-6" y1="-12" x2="-6" y2="12" stroke="#22D3EE" stroke-width="3.2"/>
+                        <line x1="-6" y1="-6" x2="20" y2="-35" stroke="#94A3B8" stroke-width="2.4"/>
+                        <line x1="-6" y1="6" x2="20" y2="35" stroke="#94A3B8" stroke-width="2.4"/>`;
+                case 'OPAMP_741':
+                case 'LM358':
+                case 'LM339':
+                case 'CTRL_GAIN':
+                    return `<line x1="-40" y1="-15" x2="-22" y2="-15" stroke="#94A3B8" stroke-width="2.2"/>
+                        <line x1="-40" y1="15" x2="-22" y2="15" stroke="#94A3B8" stroke-width="2.2"/>
+                        <polygon points="-22,-24 24,0 -22,24" fill="#060913" stroke="#38BDF8" stroke-width="2.5"/>
+                        <text x="-13" y="-7" fill="#34D399" font-size="11" font-weight="bold">+</text>
+                        <text x="-13" y="14" fill="#FB7185" font-size="11" font-weight="bold">-</text>
+                        <line x1="24" y1="0" x2="40" y2="0" stroke="#94A3B8" stroke-width="2.2"/>`;
+                case 'VOLTMETER':
+                case 'AMMETER':
+                case 'INST_DMM': {
+                    const txt = st.reading || (c.type === 'AMMETER' ? 'A' : 'V');
+                    return `<line x1="-40" y1="0" x2="-20" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        <circle cx="0" cy="0" r="20" fill="#060913" stroke="#FBBF24" stroke-width="2.5"/>
+                        <text x="0" y="4" text-anchor="middle" fill="#34D399" font-size="10" font-family="monospace" font-weight="bold">${txt}</text>
+                        <line x1="20" y1="0" x2="40" y2="0" stroke="#94A3B8" stroke-width="2.6"/>`;
+                }
+                case 'MOTOR':
+                    return `<line x1="-40" y1="0" x2="-20" y2="0" stroke="#94A3B8" stroke-width="2.6"/>
+                        <circle cx="0" cy="0" r="20" fill="#060913" stroke="${active ? '#34D399' : '#22D3EE'}" stroke-width="2.5"/>
+                        <text x="0" y="5" text-anchor="middle" fill="${active ? '#34D399' : '#F1F5F9'}" font-size="13" font-weight="bold">M</text>
+                        <line x1="20" y1="0" x2="40" y2="0" stroke="#94A3B8" stroke-width="2.6"/>`;
+                case 'HEX_DISP': {
+                    const hex = (st.hexDigit !== undefined ? st.hexDigit : 0).toString(16).toUpperCase();
+                    return `<rect x="-24" y="-26" width="48" height="52" rx="7" fill="#040710" stroke="#FB7185" stroke-width="2.5"/>
+                        <text x="0" y="9" text-anchor="middle" fill="#FB7185" font-size="24" font-family="monospace" font-weight="bold">${hex}</text>`;
+                }
+                default: {
+                    const def = EWB_PARTS.find(d => d.type === c.type);
+                    const pinsHtml = (def ? def.pins : []).map(p => `<line x1="${p.x}" y1="${p.y}" x2="${p.x < 0 ? -24 : (p.x > 0 ? 24 : 0)}" y2="${p.y < -20 ? -24 : (p.y > 20 ? 24 : p.y)}" stroke="#94A3B8" stroke-width="2"/>`).join('');
+                    return `${pinsHtml}
+                        <rect x="-26" y="-24" width="52" height="48" rx="7" fill="#060913" stroke="#22D3EE" stroke-width="2.2"/>
+                        <text x="0" y="4" text-anchor="middle" fill="#34D399" font-size="10" font-family="monospace" font-weight="bold">${c.code}</text>`;
+                }
+            }
+        }
+
+        function renderBoard() {
+            const wiresLayer = document.getElementById('wires-layer');
+            const compsLayer = document.getElementById('components-layer');
+            const probesLayer = document.getElementById('probes-layer');
+
+            wiresLayer.innerHTML = boardWires.map(w => {
+                const c1 = boardComponents.find(c => c.id === w.fromComp);
+                const c2 = boardComponents.find(c => c.id === w.toComp);
+                if (!c1 || !c2) return '';
+                const d1 = EWB_PARTS.find(d => d.type === c1.type);
+                const d2 = EWB_PARTS.find(d => d.type === c2.type);
+                const p1 = d1?.pins.find(p => p.id === w.fromPin);
+                const p2 = d2?.pins.find(p => p.id === w.toPin);
+                if (!p1 || !p2) return '';
+                const pos1 = getPinWorldPos(c1, p1);
+                const pos2 = getPinWorldPos(c2, p2);
+                const midX = Math.round((pos1.x + pos2.x) / 2);
+                const dPath = `M ${pos1.x} ${pos1.y} L ${midX} ${pos1.y} L ${midX} ${pos2.y} L ${pos2.x} ${pos2.y}`;
+                const isAct = isSimRunning && simResults.activeWires.has(w.id);
+                const isSel = w.id === selectedWireId;
+                return `<g data-wire-id="${w.id}">
+                    <path d="${dPath}" fill="none" stroke="transparent" stroke-width="24"/>
+                    <path d="${dPath}" fill="none" stroke="${isSel ? '#FB7185' : (isAct ? '#34D399' : '#22D3EE')}"
+                        stroke-width="${isSel ? 4.2 : 2.8}" class="${isAct ? 'wire-active' : ''}"/>
+                </g>`;
+            }).join('');
+
+            compsLayer.innerHTML = boardComponents.map(c => {
+                const def = EWB_PARTS.find(d => d.type === c.type);
+                const isSel = c.id === selectedCompId;
+                const pinsSvg = (def ? def.pins : []).map(p => {
+                    const isStartPin = pendingWireStart && pendingWireStart.compId === c.id && pendingWireStart.pinId === p.id;
+                    return `<g data-pin-comp="${c.id}" data-pin-id="${p.id}">
+                        <circle cx="${p.x}" cy="${p.y}" r="20" fill="transparent"/>
+                        <circle cx="${p.x}" cy="${p.y}" r="9" fill="${isStartPin ? '#34D399' : '#060913'}" stroke="${isStartPin ? '#FFFFFF' : '#FBBF24'}" stroke-width="2.6" class="${isStartPin ? 'pin-selected-ring' : ''}"/>
+                    </g>`;
+                }).join('');
+
+                return `<g data-comp-id="${c.id}" transform="translate(${c.x}, ${c.y}) rotate(${c.rotation})">
+                    <rect x="-48" y="-38" width="96" height="76" rx="14" fill="${isSel ? 'rgba(168,85,247,0.16)' : 'rgba(255,255,255,0.01)'}" stroke="${isSel ? '#C084FC' : 'transparent'}" stroke-dasharray="5 3" stroke-width="2.2"/>
+                    ${renderComponentSymbolSVG(c)}
+                    ${pinsSvg}
+                    <text x="0" y="-31" text-anchor="middle" fill="#E2E8F0" font-size="11" font-family="monospace" font-weight="bold">${c.label}</text>
+                </g>`;
+            }).join('');
+
+            if (probePins.length === 2 && isSimRunning) {
+                const v1 = simResults.nodeVoltages[probePins[0].key] ?? 0;
+                const v2 = simResults.nodeVoltages[probePins[1].key] ?? 0;
+                const diff = Math.abs(v1 - v2).toFixed(2);
+                probesLayer.innerHTML = `<g transform="translate(20, 445)">
+                    <rect x="0" y="0" width="235" height="36" rx="10" fill="#060913" stroke="#FBBF24" stroke-width="2.2"/>
+                    <text x="12" y="23" fill="#FBBF24" font-size="12" font-family="monospace" font-weight="bold">SHUP (V+ / COM): ${diff} V</text>
+                </g>`;
+            } else {
+                probesLayer.innerHTML = '';
+            }
+        }
+
+        function initCanvasEvents() {
+            const svg = document.getElementById('schematic-svg');
+            let dragMoved = false;
+            let activePointerId = null;
+
+            svg.addEventListener('pointerdown', ev => {
+                const pinEl = ev.target.closest('[data-pin-comp]');
+                if (pinEl) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    handlePinAction(pinEl.getAttribute('data-pin-comp'), pinEl.getAttribute('data-pin-id'));
+                    return;
+                }
+
+                const wireEl = ev.target.closest('[data-wire-id]');
+                if (wireEl) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    selectedWireId = wireEl.getAttribute('data-wire-id');
+                    selectedCompId = null;
+                    renderBoard();
+                    return;
+                }
+
+                const compEl = ev.target.closest('[data-comp-id]');
+                if (compEl) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    const id = compEl.getAttribute('data-comp-id');
+                    selectComponent(id);
+                    renderBoard();
+
+                    if (builderTool === 'select') {
+                        const c = boardComponents.find(x => x.id === id);
+                        const pt = getSvgPoint(ev);
+                        draggingCompId = id;
+                        dragMoved = false;
+                        activePointerId = ev.pointerId;
+                        try { svg.setPointerCapture(ev.pointerId); } catch {}
+                        dragOffset = { x: pt.x - c.x, y: pt.y - c.y };
+                    }
+                    return;
+                }
+
+                if (pendingWireStart) cancelPendingWire();
+            }, { passive: false });
+
+            svg.addEventListener('pointermove', ev => {
+                if (draggingCompId) {
+                    ev.preventDefault();
+                    const pt = getSvgPoint(ev);
+                    const c = boardComponents.find(x => x.id === draggingCompId);
+                    if (c) {
+                        const nx = Math.max(40, Math.min(840, Math.round((pt.x - dragOffset.x) / 10) * 10));
+                        const ny = Math.max(40, Math.min(460, Math.round((pt.y - dragOffset.y) / 10) * 10));
+                        if (Math.abs(nx - c.x) > 5 || Math.abs(ny - c.y) > 5) dragMoved = true;
+                        c.x = nx; c.y = ny;
+                        renderBoard();
+                    }
+                } else if (pendingWireStart) {
+                    const pt = getSvgPoint(ev);
+                    const tipY = ev.pointerType === 'touch' ? pt.y - 28 : pt.y;
+                    document.getElementById('temp-wire-layer').innerHTML =
+                        `<line x1="${pendingWireStart.x}" y1="${pendingWireStart.y}" x2="${pt.x}" y2="${tipY}" stroke="#34D399" stroke-width="3" stroke-dasharray="6 4"/>
+                         <circle cx="${pt.x}" cy="${tipY}" r="5" fill="#34D399"/>`;
+                }
+            }, { passive: false });
+
+            svg.addEventListener('pointerup', ev => {
+                if (activePointerId !== null) {
+                    try { svg.releasePointerCapture(activePointerId); } catch {}
+                    activePointerId = null;
+                }
+                if (draggingCompId && !dragMoved) {
+                    const c = boardComponents.find(x => x.id === draggingCompId);
+                    if (c && (c.type === 'SW_SPST' || c.type === 'PUSH_BTN')) {
+                        c.closed = !c.closed;
+                        if (isSimRunning) solveCircuit();
+                        renderBoard();
+                        selectComponent(c.id);
+                    }
+                }
+                draggingCompId = null;
+            });
+        }
+
+        function openInstrumentForComp(id) {
+            const c = boardComponents.find(x => x.id === id);
+            if (!c) return;
+            if (c.type === 'INST_DMM') openInstWin('win-INST_DMM');
+            else if (c.type === 'INST_FGEN') openInstWin('win-INST_FGEN');
+            else if (c.type === 'INST_OSC') { openInstWin('win-INST_OSC'); startOscCanvas(5); }
+            else if (c.type === 'INST_BODE') { openInstWin('win-INST_BODE'); drawBodePlot(); }
+            else if (c.type === 'INST_WGEN' || c.type === 'INST_LOGIC') { openInstWin('win-INST_LOGIC'); renderWgenBits(); drawLogicWaves(); }
+        }
+
+        function handlePinAction(compId, pinId) {
+            const comp = boardComponents.find(c => c.id === compId);
+            const def = EWB_PARTS.find(d => d.type === comp.type);
+            const pin = def.pins.find(p => p.id === pinId);
+            const pos = getPinWorldPos(comp, pin);
+
+            if (builderTool === 'probe') {
+                probePins.push({ key: `${compId}:${pinId}`, pos });
+                if (probePins.length > 2) probePins.shift();
+                renderBoard();
+                return;
+            }
+            if (!pendingWireStart) {
+                pendingWireStart = { compId, pinId, x: pos.x, y: pos.y };
+                updateTouchGuide(`<i class="fa-solid fa-circle-dot text-emerald-400 mr-1"></i> Endi ulanadigan <b>2-sariq nuqtaga</b> bosing!`, true);
+                renderBoard();
+            } else {
+                if (pendingWireStart.compId !== compId || pendingWireStart.pinId !== pinId) {
+                    boardWires.push({ id: 'w_' + Date.now(), fromComp: pendingWireStart.compId, fromPin: pendingWireStart.pinId, toComp: compId, toPin: pinId });
+                }
+                cancelPendingWire();
+                if (isSimRunning) solveCircuit();
+                renderBoard();
+            }
+        }
+
+        function getSvgPoint(ev) {
+            const svg = document.getElementById('schematic-svg');
+            const rect = svg.getBoundingClientRect();
+            const vb = svg.viewBox.baseVal;
+            const vbX = vb && vb.width ? vb.x : 0;
+            const vbY = vb && vb.height ? vb.y : 0;
+            const vbW = vb && vb.width ? vb.width : 880;
+            const vbH = vb && vb.height ? vb.height : 500;
+            return {
+                x: Math.round(vbX + ((ev.clientX - rect.left) / rect.width) * vbW),
+                y: Math.round(vbY + ((ev.clientY - rect.top) / rect.height) * vbH)
+            };
+        }
+
+        function selectComponent(compId) {
+            selectedCompId = compId;
+            selectedWireId = null;
+            const panel = document.getElementById('properties-panel');
+            const comp = boardComponents.find(c => c.id === compId);
+            if (!comp) {
+                panel.innerHTML = `<div class="text-xs theme-muted theme-card p-3 rounded-xl border">Sxemadagi detalga bosing — uning <b>GOST / IEC</b> shakli, qiymati, <b>90° aylantirish</b> tugmasi va vazifasi chiqadi.</div>`;
+                return;
+            }
+            const def = EWB_PARTS.find(d => d.type === comp.type);
+            let extra = '';
+            if (comp.cat === 'instruments') {
+                extra = `<button onclick="openInstrumentForComp('${comp.id}')" class="w-full py-2.5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-cyan-400 to-blue-500 text-[#060913] active:scale-95">
+                    <i class="fa-solid fa-up-right-from-square mr-1"></i> Asbob Ekranini Ochish</button>`;
+            } else if (comp.type === 'SW_SPST' || comp.type === 'PUSH_BTN') {
+                extra = `<button onclick="toggleSwitchState('${comp.id}')" class="w-full py-2.5 rounded-xl text-xs font-extrabold ${comp.closed ? 'bg-emerald-400 text-[#060913]' : 'bg-rose-500 text-white'}">
+                    ${comp.closed ? 'Holat: ULANGAN (Bosib uzish)' : 'Holat: UZILGAN (Bosib ulash)'}</button>`;
+            } else if (!['GND', 'AND', 'OR', 'NOT', 'NAND', 'NOR', 'XOR', 'XNOR'].includes(comp.type)) {
+                extra = `<div><label class="text-[11px] font-bold theme-muted">Qiymat (${comp.unit}):</label>
+                    <input type="number" inputmode="decimal" step="any" value="${comp.value}" onchange="updateCompField('${comp.id}', 'value', Number(this.value))"
+                    class="w-full mt-1 theme-panel border border-emerald-400/40 rounded-xl px-3 py-2 text-xs font-mono font-bold text-emerald-400 outline-none"></div>`;
+            }
+
+            panel.innerHTML = `
+                <div class="theme-card p-3 rounded-2xl border space-y-2.5 text-xs">
+                    <div class="flex items-center justify-between gap-2 border-b pb-2" style="border-color: var(--border-color)">
+                        <div>
+                            <div class="font-black text-cyan-400 text-sm">${def ? def.name : comp.type}</div>
+                            <div class="text-[10px] font-mono text-amber-400">Formula: ${def?.formula || '-'}</div>
+                        </div>
+                        <button onclick="rotateSelectedComp()" class="px-3 py-2 rounded-xl bg-purple-600 text-white text-xs font-extrabold flex items-center gap-1 active:scale-95">
+                            <i class="fa-solid fa-rotate-right"></i> 90°
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 text-center">
+                        <div class="theme-panel border border-cyan-500/30 rounded-xl p-1.5">
+                            <div class="text-[9px] font-mono font-bold text-cyan-400">GOST Shakli</div>
+                            <svg viewBox="-50 -40 100 80" class="w-full h-9 mx-auto">${renderComponentSymbolSVG({ ...comp, id: 'i1', closed: true })}</svg>
+                        </div>
+                        <div class="theme-panel border border-emerald-500/30 rounded-xl p-1.5">
+                            <div class="text-[9px] font-mono font-bold text-emerald-400">IEC Shakli</div>
+                            <svg viewBox="-50 -40 100 80" class="w-full h-9 mx-auto">${renderComponentSymbolSVG({ ...comp, id: 'i2', closed: true })}</svg>
+                        </div>
+                    </div>
+                    ${extra}
+                    <div class="theme-panel p-2.5 rounded-xl border">
+                        <div class="text-[11px] font-extrabold text-emerald-400">Vazifasi:</div>
+                        <p class="text-[11px] theme-muted mt-0.5">${def ? def.does : ''}</p>
+                    </div>
+                </div>`;
+        }
+
+        function toggleSwitchState(id) {
+            const c = boardComponents.find(x => x.id === id);
+            if (!c) return;
+            c.closed = !c.closed;
+            if (isSimRunning) solveCircuit();
+            renderBoard();
+            selectComponent(id);
+        }
+
+        function updateCompField(id, key, val) {
+            const c = boardComponents.find(x => x.id === id);
+            if (!c) return;
+            c[key] = val;
+            if (isSimRunning) solveCircuit();
+            renderBoard();
+        }
+
+        function toggleSimulation() {
+            isSimRunning = !isSimRunning;
+            const dict = I18N[currentLang] || I18N.uz;
+            const btn = document.getElementById('sim-toggle-btn');
+            if (isSimRunning) {
+                btn.className = 'px-3.5 py-2.5 rounded-xl text-xs font-black flex items-center gap-1.5 bg-gradient-to-r from-rose-500 to-red-600 text-white shadow-lg active:scale-95 shrink-0';
+                btn.innerHTML = `<i class="fa-solid fa-stop"></i> <span>${dict.btn_stop}</span>`;
+                simTimer = setInterval(() => { clockTick++; solveCircuit(); renderBoard(); }, 450);
+                solveCircuit();
+            } else {
+                btn.className = 'px-3.5 py-2.5 rounded-xl text-xs font-black flex items-center gap-1.5 bg-gradient-to-r from-emerald-400 to-teal-500 text-[#060913] shadow-lg active:scale-95 shrink-0';
+                btn.innerHTML = `<i class="fa-solid fa-play"></i> <span>${dict.btn_run}</span>`;
+                clearInterval(simTimer);
+                document.getElementById('sim-status-banner').classList.add('hidden');
+            }
+            renderBoard();
+        }
+
+        function propagateWires() {
+            for (let pass = 0; pass < 6; pass++) {
+                boardWires.forEach(w => {
+                    const k1 = `${w.fromComp}:${w.fromPin}`, k2 = `${w.toComp}:${w.toPin}`;
+                    const v1 = simResults.nodeVoltages[k1], v2 = simResults.nodeVoltages[k2];
+                    if (v1 !== undefined && v2 === undefined) simResults.nodeVoltages[k2] = v1;
+                    else if (v2 !== undefined && v1 === undefined) simResults.nodeVoltages[k1] = v2;
+                });
+            }
+        }
+
+        function solveCircuit() {
+            simResults = { activeWires: new Set(), compStates: {}, nodeVoltages: {}, vcc: 0, currentMa: 0, req: 0, powerMw: 0, statusMsg: '' };
+            const sources = boardComponents.filter(c => ['DC_BAT', 'AC_SRC', 'VCC', 'VDD', 'CLOCK', 'INST_FGEN', 'INST_WGEN', 'PULSE_V'].includes(c.type));
+            if (!sources.length) { simResults.statusMsg = "Kamida bitta manba qo'shing."; updateTelemetryUI(); return; }
+            sources.forEach(s => {
+                if (s.type === 'VCC' || s.type === 'VDD') simResults.nodeVoltages[`${s.id}:p`] = Number(s.value);
+                else if (s.type === 'CLOCK') simResults.nodeVoltages[`${s.id}:p`] = (clockTick % 2 === 1) ? 5.0 : 0.0;
+                else if (s.type === 'INST_WGEN') {
+                    simResults.nodeVoltages[`${s.id}:d0`] = (wordGenByte & 1) ? 5 : 0;
+                    simResults.nodeVoltages[`${s.id}:d1`] = (wordGenByte & 2) ? 5 : 0;
+                    simResults.nodeVoltages[`${s.id}:d2`] = (wordGenByte & 4) ? 5 : 0;
+                    simResults.nodeVoltages[`${s.id}:d3`] = (wordGenByte & 8) ? 5 : 0;
+                } else { simResults.nodeVoltages[`${s.id}:p`] = Number(s.value); simResults.nodeVoltages[`${s.id}:n`] = 0; }
+            });
+            boardComponents.filter(c => c.type === 'GND').forEach(g => { simResults.nodeVoltages[`${g.id}:a`] = 0; });
+
+            for (let iter = 0; iter < 5; iter++) {
+                propagateWires();
+                boardComponents.filter(c => c.type === 'SW_SPST' || c.type === 'PUSH_BTN').forEach(sw => {
+                    if (sw.closed) {
+                        const va = simResults.nodeVoltages[`${sw.id}:a`], vb = simResults.nodeVoltages[`${sw.id}:b`];
+                        if (va !== undefined) simResults.nodeVoltages[`${sw.id}:b`] = va;
+                        else if (vb !== undefined) simResults.nodeVoltages[`${sw.id}:a`] = vb;
+                    }
+                });
+                boardComponents.filter(c => c.type === 'POT').forEach(pt => {
+                    const va = simResults.nodeVoltages[`${pt.id}:a`];
+                    if (va !== undefined) { simResults.nodeVoltages[`${pt.id}:w`] = +(va * 0.65).toFixed(2); simResults.nodeVoltages[`${pt.id}:b`] = va; }
+                });
+                boardComponents.filter(c => c.type === 'BRIDGE').forEach(br => {
+                    const vmax = Math.max(Math.abs(simResults.nodeVoltages[`${br.id}:ac1`] ?? 0), Math.abs(simResults.nodeVoltages[`${br.id}:ac2`] ?? 0));
+                    if (vmax > 1.4) { simResults.nodeVoltages[`${br.id}:p`] = +(vmax - 1.4).toFixed(2); simResults.nodeVoltages[`${br.id}:n`] = 0; }
+                });
+                boardComponents.filter(c => ['DIAC', 'TRIAC'].includes(c.type)).forEach(tr => {
+                    const va = simResults.nodeVoltages[`${tr.id}:a`];
+                    if (va !== undefined) simResults.nodeVoltages[`${tr.id}:k`] = +(va * 0.85).toFixed(2);
+                });
+                boardComponents.filter(c => ['NPN', 'NMOS', 'DARLINGTON'].includes(c.type)).forEach(tr => {
+                    const vb = simResults.nodeVoltages[`${tr.id}:b`] ?? simResults.nodeVoltages[`${tr.id}:g`] ?? 0;
+                    if (vb >= 0.7) {
+                        const vc = simResults.nodeVoltages[`${tr.id}:c`] ?? simResults.nodeVoltages[`${tr.id}:d`];
+                        if (vc !== undefined) { simResults.nodeVoltages[`${tr.id}:e`] = vc; simResults.nodeVoltages[`${tr.id}:s`] = vc; }
+                    }
+                });
+                boardComponents.filter(c => c.type === 'NE555').forEach(ic => {
+                    const vcc = simResults.nodeVoltages[`${ic.id}:vcc`] ?? 0;
+                    if (vcc >= 4.5) simResults.nodeVoltages[`${ic.id}:out`] = (clockTick % 2 === 1) ? vcc : 0;
+                });
+                boardComponents.filter(c => ['OPAMP_741', 'LM358', 'CTRL_GAIN', 'CTRL_INT'].includes(c.type)).forEach(op => {
+                    const vin = simResults.nodeVoltages[`${op.id}:in_p`] ?? simResults.nodeVoltages[`${op.id}:in1`] ?? 0;
+                    simResults.nodeVoltages[`${op.id}:out`] = +(vin * (Number(op.value) || 2)).toFixed(2);
+                });
+                boardComponents.filter(c => c.cat === 'logic').forEach(g => {
+                    const h1 = (simResults.nodeVoltages[`${g.id}:in1`] ?? 0) >= 2.5, h2 = (simResults.nodeVoltages[`${g.id}:in2`] ?? 0) >= 2.5;
+                    let y = h1 && h2;
+                    if (g.type === 'OR') y = h1 || h2;
+                    else if (g.type === 'NOT') y = !h1;
+                    else if (g.type === 'NAND') y = !(h1 && h2);
+                    else if (g.type === 'NOR') y = !(h1 || h2);
+                    else if (g.type === 'XOR') y = h1 !== h2;
+                    simResults.nodeVoltages[`${g.id}:out`] = y ? 5.0 : 0.0;
+                });
+            }
+            propagateWires();
+
+            boardWires.forEach(w => {
+                if (Math.abs(simResults.nodeVoltages[`${w.fromComp}:${w.fromPin}`] ?? 0) > 0.1 || Math.abs(simResults.nodeVoltages[`${w.toComp}:${w.toPin}`] ?? 0) > 0.1)
+                    simResults.activeWires.add(w.id);
+            });
+            boardComponents.filter(c => ['LED_R', 'LED_G', 'LED_Y', 'BULB'].includes(c.type)).forEach(el => {
+                simResults.compStates[el.id] = { lit: ((simResults.nodeVoltages[`${el.id}:a`] ?? 0) - (simResults.nodeVoltages[`${el.id}:b`] ?? 0)) >= 1.8 };
+            });
+            boardComponents.filter(c => c.type === 'MOTOR').forEach(m => {
+                simResults.compStates[m.id] = { active: Math.abs((simResults.nodeVoltages[`${m.id}:a`] ?? 0) - (simResults.nodeVoltages[`${m.id}:b`] ?? 0)) >= 2.0 };
+            });
+            boardComponents.filter(c => c.type === 'HEX_DISP').forEach(hx => {
+                const b = ((simResults.nodeVoltages[`${hx.id}:d0`] ?? 0) >= 2.5 ? 1 : 0) + ((simResults.nodeVoltages[`${hx.id}:d1`] ?? 0) >= 2.5 ? 2 : 0) + ((simResults.nodeVoltages[`${hx.id}:d2`] ?? 0) >= 2.5 ? 4 : 0) + ((simResults.nodeVoltages[`${hx.id}:d3`] ?? 0) >= 2.5 ? 8 : 0);
+                simResults.compStates[hx.id] = { hexDigit: b };
+            });
+            boardComponents.filter(c => c.type === 'VOLTMETER' || c.type === 'INST_DMM').forEach(vm => {
+                const diff = Math.abs((simResults.nodeVoltages[`${vm.id}:a`] ?? 0) - (simResults.nodeVoltages[`${vm.id}:b`] ?? 0));
+                simResults.compStates[vm.id] = { reading: `${diff.toFixed(1)}V` };
+                if (vm.type === 'INST_DMM') document.getElementById('dmm-readout').textContent = `${diff.toFixed(2)} V`;
+            });
+
+            const vMain = Number(sources[0].value || 5);
+            const rComp = boardComponents.find(c => ['RES', 'POT', 'MOTOR'].includes(c.type));
+            const rVal = rComp ? Number(rComp.value) : 1000;
+            const iMa = (vMain / Math.max(1, rVal)) * 1000;
+            simResults.vcc = vMain; simResults.req = rVal; simResults.currentMa = iMa; simResults.powerMw = vMain * iMa;
+            simResults.statusMsg = `Sxema ishlamoqda: U = ${vMain}V | I = ${iMa.toFixed(1)} mA`;
+            updateTelemetryUI();
+        }
+
+        function updateTelemetryUI() {
+            document.getElementById('metric-vcc').textContent = `${simResults.vcc.toFixed(1)} V`;
+            document.getElementById('metric-curr').textContent = `${simResults.currentMa.toFixed(1)} mA`;
+            document.getElementById('metric-res').textContent = `${simResults.req} Ω`;
+            document.getElementById('metric-pow').textContent = `${simResults.powerMw.toFixed(0)} mW`;
+            const banner = document.getElementById('sim-status-banner');
+            if (simResults.statusMsg) {
+                banner.classList.remove('hidden');
+                banner.className = 'mb-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center justify-between gap-2 border bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+                banner.innerHTML = `<span><i class="fa-solid fa-bolt mr-1"></i>${simResults.statusMsg}</span>`;
+            }
+        }
+
+        function openInstWin(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeInstWin(id) { document.getElementById(id).classList.add('hidden'); if (id === 'win-INST_OSC' && oscAnimFrame) cancelAnimationFrame(oscAnimFrame); }
+        function syncFgenUI() {
+            document.getElementById('fg-f-lbl').textContent = `${document.getElementById('fg-f-in').value} Hz`;
+            document.getElementById('fg-a-lbl').textContent = `${document.getElementById('fg-a-in').value} V`;
+        }
+        function startOscCanvas(ampA) {
+            if (oscAnimFrame) cancelAnimationFrame(oscAnimFrame);
+            const canvas = document.getElementById('osc-canvas'), ctx = canvas.getContext('2d');
+            let phase = 0;
+            function draw() {
+                const w = canvas.width, h = canvas.height;
+                ctx.clearRect(0, 0, w, h);
+                ctx.strokeStyle = '#34D399'; ctx.lineWidth = 2; ctx.beginPath();
+                for (let x = 0; x < w; x++) {
+                    const y = h / 2 - Math.sin((x / w) * Math.PI * 6 + phase) * Math.min(28, ampA * 2);
+                    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                }
+                ctx.stroke(); phase += 0.08; oscAnimFrame = requestAnimationFrame(draw);
+            }
+            draw();
+        }
+        function drawBodePlot() {
+            const canvas = document.getElementById('bode-canvas'), ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = '#C084FC'; ctx.lineWidth = 2.4; ctx.beginPath();
+            for (let x = 0; x < canvas.width; x++) {
+                const n = x / canvas.width; const y = n < 0.45 ? 18 : 18 + (n - 0.45) * 75;
+                if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+        }
+        function renderWgenBits() {
+            document.getElementById('wgen-bits-grid').innerHTML = [0,1,2,3].map(i => {
+                const b = (wordGenByte >> i) & 1;
+                return `<button onclick="wordGenByte^=(1<<${i}); renderWgenBits(); drawLogicWaves(); if(isSimRunning)solveCircuit(); renderBoard();"
+                    class="py-1.5 rounded font-bold ${b ? 'bg-emerald-400 text-[#060913]' : 'bg-[#161F33] text-slate-300'}">D${i}:${b}</button>`;
+            }).join('');
+            document.getElementById('wgen-hex-lbl').textContent = wordGenByte.toString(16).toUpperCase();
+        }
+        function stepWordGen() { wordGenByte = (wordGenByte + 1) & 0x0F; renderWgenBits(); drawLogicWaves(); if (isSimRunning) solveCircuit(); renderBoard(); }
+        function resetWordGen() { wordGenByte = 0; renderWgenBits(); drawLogicWaves(); if (isSimRunning) solveCircuit(); renderBoard(); }
+        function drawLogicWaves() {
+            const canvas = document.getElementById('logic-canvas'), ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const cols = ['#34D399', '#22D3EE', '#FBBF24', '#FB7185'];
+            for (let ch = 0; ch < 4; ch++) {
+                const bit = (wordGenByte >> ch) & 1, baseY = 12 + ch * 14;
+                ctx.strokeStyle = cols[ch]; ctx.lineWidth = 2; ctx.beginPath();
+                for (let s = 0; s < 8; s++) {
+                    const y = ((s + bit) % 2 === 1) ? baseY - 6 : baseY;
+                    if (s === 0) ctx.moveTo(s * 29, y); else ctx.lineTo(s * 29, y);
+                    ctx.lineTo((s + 1) * 29, y);
+                }
+                ctx.stroke();
+            }
+        }
+
+        const PRESET_LIST = [
+            { id: 'led_ohm', title: '1. Oddiy LED va Rezistor', badge: "Boshlang'ich", color: 'border-cyan-500/40', badgeColor: 'bg-cyan-500/20 text-cyan-300', parts: ['DC_BAT', 'SW_SPST', 'RES', 'LED_R'], schemaSVG: `<svg viewBox="0 0 220 70" class="w-full h-16"><rect x="6" y="6" width="208" height="58" rx="8" fill="#040710" stroke="#1E2D4A"/><line x1="25" y1="22" x2="195" y2="22" stroke="#22D3EE" stroke-width="2"/><line x1="25" y1="50" x2="195" y2="50" stroke="#34D399" stroke-width="2"/><rect x="75" y="15" width="38" height="14" rx="2" fill="#060913" stroke="#22D3EE" stroke-width="2"/><polygon points="155,14 155,30 172,22" fill="#FB7185"/></svg>`, does: "9V batareyadan kelayotgan tokni 330Ω rezistor orqali cheklab, qizil LEDni yoqadi." },
+            { id: 'bridge_osc', title: "2. Diod Ko'prigi + Ossillograf", badge: 'Quvvat bloki', color: 'border-amber-500/40', badgeColor: 'bg-amber-500/20 text-amber-300', parts: ['AC_SRC', 'BRIDGE', 'ECAP', 'INST_OSC'], schemaSVG: `<svg viewBox="0 0 220 70" class="w-full h-16"><rect x="6" y="6" width="208" height="58" rx="8" fill="#040710" stroke="#1E2D4A"/><circle cx="32" cy="35" r="12" fill="none" stroke="#FBBF24" stroke-width="2"/><polygon points="95,18 115,35 95,52 75,35" fill="none" stroke="#FB7185" stroke-width="2"/><rect x="172" y="22" width="28" height="26" rx="4" fill="#060913" stroke="#34D399" stroke-width="2"/></svg>`, does: "24V o'zgaruvchan tokni diod ko'prigi va kondensator yordamida tekislaydi." },
+            { id: 'npn_relay', title: '3. Tranzistor va Rele Boshqaruvi', badge: 'Avtomatika', color: 'border-emerald-500/40', badgeColor: 'bg-emerald-500/20 text-emerald-300', parts: ['DC_BAT', 'NPN', 'RELAY', 'MOTOR'], schemaSVG: `<svg viewBox="0 0 220 70" class="w-full h-16"><rect x="6" y="6" width="208" height="58" rx="8" fill="#040710" stroke="#1E2D4A"/><circle cx="65" cy="35" r="13" fill="none" stroke="#34D399" stroke-width="2"/><circle cx="176" cy="35" r="13" fill="none" stroke="#22D3EE" stroke-width="2"/></svg>`, does: "NPN tranzistor orqali kuchli dvigatelni ishga tushiradi." },
+            { id: 'ne555_logic', title: '4. NE555 Taymer + Analizator', badge: 'Impuls', color: 'border-purple-500/40', badgeColor: 'bg-purple-500/20 text-purple-300', parts: ['VCC', 'NE555', 'RES', 'INST_LOGIC'], schemaSVG: `<svg viewBox="0 0 220 70" class="w-full h-16"><rect x="6" y="6" width="208" height="58" rx="8" fill="#040710" stroke="#1E2D4A"/><rect x="45" y="16" width="44" height="36" rx="5" fill="#060913" stroke="#C084FC" stroke-width="2"/><path d="M110,43 L125,43 L125,26 L145,26 L145,43 L165,43" fill="none" stroke="#34D399" stroke-width="2"/></svg>`, does: "NE555 taymerida takt impulslari hosil qiladi." },
+            { id: 'wordgen_7seg', title: '5. Word Generator + 7-Segment', badge: 'Raqamli', color: 'border-rose-500/40', badgeColor: 'bg-rose-500/20 text-rose-300', parts: ['INST_WGEN', 'HEX_DISP'], schemaSVG: `<svg viewBox="0 0 220 70" class="w-full h-16"><rect x="6" y="6" width="208" height="58" rx="8" fill="#040710" stroke="#1E2D4A"/><rect x="35" y="16" width="48" height="36" rx="5" fill="#060913" stroke="#22D3EE" stroke-width="2"/><rect x="135" y="15" width="42" height="40" rx="6" fill="#060913" stroke="#FB7185" stroke-width="2"/></svg>`, does: "4-bitli ikkilik kodni 7-segmentli indikatorda 0–F raqamlariga o'giradi." },
+            { id: 'ctrl_system', title: '6. Avtomatik Boshqaruv (K + ∫)', badge: 'PID Tizim', color: 'border-orange-500/40', badgeColor: 'bg-orange-500/20 text-orange-300', parts: ['INST_FGEN', 'CTRL_GAIN', 'CTRL_INT', 'INST_OSC'], schemaSVG: `<svg viewBox="0 0 220 70" class="w-full h-16"><rect x="6" y="6" width="208" height="58" rx="8" fill="#040710" stroke="#1E2D4A"/><polygon points="35,20 65,35 35,50" fill="none" stroke="#FB923C" stroke-width="2"/><rect x="95" y="20" width="36" height="30" rx="4" fill="none" stroke="#34D399" stroke-width="2"/></svg>`, does: "Signalni K kuchaytirgich va Integrator zvenolaridan o'tkazadi." },
+            { id: 'triac_dimmer', title: '7. Simistor (TRIAC) Dimmer', badge: 'Kuch elektr.', color: 'border-pink-500/40', badgeColor: 'bg-pink-500/20 text-pink-300', parts: ['AC_SRC', 'POT', 'DIAC', 'TRIAC', 'BULB'], schemaSVG: `<svg viewBox="0 0 220 70" class="w-full h-16"><rect x="6" y="6" width="208" height="58" rx="8" fill="#040710" stroke="#1E2D4A"/><polygon points="95,22 115,35 95,48" fill="#FB7185"/><circle cx="168" cy="35" r="13" fill="none" stroke="#FBBF24" stroke-width="2"/></svg>`, does: "O'zgaruvchan tok yuklamasi quvvatini boshqaradi." },
+            { id: 'opamp_bode', title: '8. LM741 Op-Amp + Bode Plotter', badge: 'Analog', color: 'border-sky-500/40', badgeColor: 'bg-sky-500/20 text-sky-300', parts: ['INST_FGEN', 'OPAMP_741', 'RES', 'INST_BODE'], schemaSVG: `<svg viewBox="0 0 220 70" class="w-full h-16"><rect x="6" y="6" width="208" height="58" rx="8" fill="#040710" stroke="#1E2D4A"/><polygon points="45,16 92,35 45,54" fill="none" stroke="#38BDF8" stroke-width="2.2"/><path d="M120,23 L155,23 L185,50" fill="none" stroke="#C084FC" stroke-width="2.2"/></svg>`, does: "Kuchaytirgichning chastota xarakteristikasini Bode Plotter da chizadi." }
+        ];
+
+        function renderPresetsPage() {
+            document.getElementById('presets-cards-grid').innerHTML = PRESET_LIST.map(p => `
+                <div class="theme-panel border-2 ${p.color} rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-xl">
+                    <div class="space-y-2">
+                        <span class="text-[10px] font-mono font-extrabold px-2.5 py-0.5 rounded-lg ${p.badgeColor}">${p.badge}</span>
+                        <h3 class="font-black text-sm theme-text">${p.title}</h3>
+                        <div class="rounded-xl overflow-hidden">${p.schemaSVG}</div>
+                        <p class="text-xs theme-muted">${p.does}</p>
+                    </div>
+                    <button onclick="switchMainTab('cad'); loadPreset('${p.id}');"
+                        class="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-[#060913] font-black text-xs active:scale-95">
+                        <i class="fa-solid fa-play mr-1"></i> Sxemani Ishga Tushirish
+                    </button>
+                </div>`).join('');
+        }
+
+        function loadPreset(name) {
+            selectedCompId = null; selectedWireId = null; cancelPendingWire();
+            ['win-INST_DMM', 'win-INST_FGEN', 'win-INST_OSC', 'win-INST_BODE', 'win-INST_LOGIC'].forEach(closeInstWin);
+            const foundMeta = PRESET_LIST.find(p => p.id === name);
+            if (foundMeta) {
+                currentSchemeTitle = foundMeta.title;
+                document.getElementById('current-scheme-name-lbl').textContent = foundMeta.title;
+                const sel = document.getElementById('quick-preset-select');
+                if (sel) sel.value = name;
+            }
+
+            if (name === 'bridge_osc') {
+                boardComponents = [
+                    { id: 'c1', type: 'AC_SRC', cat: 'sources', code: 'G~', label: 'G1', x: 110, y: 220, rotation: 0, value: 24, freq: 50, unit: 'V AC' },
+                    { id: 'c2', type: 'BRIDGE', cat: 'diodes', code: 'VDB', label: 'VDB1', x: 290, y: 220, rotation: 0, value: 1.4, unit: 'V' },
+                    { id: 'c3', type: 'ECAP', cat: 'basic', code: 'CP', label: 'CP1', x: 470, y: 220, rotation: 90, value: 470, unit: 'µF' },
+                    { id: 'c4', type: 'VOLTMETER', cat: 'indicators', code: 'PV', label: 'PV1', x: 630, y: 220, rotation: 90, value: 0, unit: 'V' },
+                    { id: 'c5', type: 'INST_OSC', cat: 'instruments', code: 'XSC', label: 'XSC1', x: 770, y: 220, rotation: 0, value: 50, unit: 'Hz' },
+                    { id: 'c6', type: 'GND', cat: 'sources', code: 'GND', label: 'GND', x: 470, y: 380, rotation: 0, value: 0, unit: 'V' }
+                ];
+                boardWires = [
+                    { id: 'w1', fromComp: 'c1', fromPin: 'p', toComp: 'c2', toPin: 'ac1' },
+                    { id: 'w2', fromComp: 'c1', fromPin: 'n', toComp: 'c2', toPin: 'ac2' },
+                    { id: 'w3', fromComp: 'c2', fromPin: 'p', toComp: 'c3', toPin: 'a' },
+                    { id: 'w4', fromComp: 'c3', fromPin: 'b', toComp: 'c6', toPin: 'a' },
+                    { id: 'w5', fromComp: 'c2', fromPin: 'n', toComp: 'c6', toPin: 'a' },
+                    { id: 'w6', fromComp: 'c2', fromPin: 'p', toComp: 'c4', toPin: 'a' },
+                    { id: 'w7', fromComp: 'c4', fromPin: 'b', toComp: 'c6', toPin: 'a' },
+                    { id: 'w8', fromComp: 'c2', fromPin: 'p', toComp: 'c5', toPin: 'a' },
+                    { id: 'w9', fromComp: 'c5', fromPin: 'g', toComp: 'c6', toPin: 'a' }
+                ];
+                openInstWin('win-INST_OSC'); startOscCanvas(12);
+            } else if (name === 'npn_relay') {
+                boardComponents = [
+                    { id: 'c1', type: 'DC_BAT', cat: 'sources', code: 'GB', label: 'GB1', x: 110, y: 240, rotation: 90, value: 12, unit: 'V' },
+                    { id: 'c2', type: 'SW_SPST', cat: 'basic', code: 'SA', label: 'SA1', x: 240, y: 140, rotation: 0, value: 1, unit: 'On/Off', closed: true },
+                    { id: 'c3', type: 'RES', cat: 'basic', code: 'R', label: 'R1', x: 370, y: 140, rotation: 0, value: 1000, unit: 'Ω' },
+                    { id: 'c4', type: 'NPN', cat: 'transistors', code: 'VT', label: 'VT1', x: 510, y: 220, rotation: 0, value: 100, unit: 'β' },
+                    { id: 'c5', type: 'MOTOR', cat: 'indicators', code: 'M', label: 'M1', x: 700, y: 220, rotation: 90, value: 120, unit: 'Ω' },
+                    { id: 'c6', type: 'GND', cat: 'sources', code: 'GND', label: 'GND', x: 450, y: 380, rotation: 0, value: 0, unit: 'V' }
+                ];
+                boardWires = [
+                    { id: 'w1', fromComp: 'c1', fromPin: 'p', toComp: 'c2', toPin: 'a' },
+                    { id: 'w2', fromComp: 'c2', fromPin: 'b', toComp: 'c3', toPin: 'a' },
+                    { id: 'w3', fromComp: 'c3', fromPin: 'b', toComp: 'c4', toPin: 'b' },
+                    { id: 'w4', fromComp: 'c1', fromPin: 'p', toComp: 'c4', toPin: 'c' },
+                    { id: 'w5', fromComp: 'c4', fromPin: 'e', toComp: 'c5', toPin: 'a' },
+                    { id: 'w6', fromComp: 'c5', fromPin: 'b', toComp: 'c6', toPin: 'a' },
+                    { id: 'w7', fromComp: 'c1', fromPin: 'n', toComp: 'c6', toPin: 'a' }
+                ];
+            } else if (name === 'ne555_logic') {
+                boardComponents = [
+                    { id: 'c1', type: 'VCC', cat: 'sources', code: 'VCC', label: 'VCC', x: 140, y: 140, rotation: 0, value: 5, unit: 'V' },
+                    { id: 'c2', type: 'NE555', cat: 'analog_ic', code: 'DD5', label: 'DD5', x: 340, y: 220, rotation: 0, value: 5, unit: 'Hz' },
+                    { id: 'c3', type: 'LED_G', cat: 'indicators', code: 'HLG', label: 'HL1', x: 560, y: 160, rotation: 0, value: 2.1, unit: 'V' },
+                    { id: 'c4', type: 'INST_LOGIC', cat: 'instruments', code: 'XLA', label: 'XLA1', x: 560, y: 290, rotation: 0, value: 8, unit: 'CH' },
+                    { id: 'c5', type: 'GND', cat: 'sources', code: 'GND', label: 'GND', x: 340, y: 380, rotation: 0, value: 0, unit: 'V' }
+                ];
+                boardWires = [
+                    { id: 'w1', fromComp: 'c1', fromPin: 'p', toComp: 'c2', toPin: 'vcc' },
+                    { id: 'w2', fromComp: 'c2', fromPin: 'gnd', toComp: 'c5', toPin: 'a' },
+                    { id: 'w3', fromComp: 'c2', fromPin: 'out', toComp: 'c3', toPin: 'a' },
+                    { id: 'w4', fromComp: 'c3', fromPin: 'b', toComp: 'c5', toPin: 'a' },
+                    { id: 'w5', fromComp: 'c2', fromPin: 'out', toComp: 'c4', toPin: 'c0' }
+                ];
+                openInstWin('win-INST_LOGIC'); renderWgenBits(); drawLogicWaves();
+            } else if (name === 'wordgen_7seg') {
+                boardComponents = [
+                    { id: 'c1', type: 'INST_WGEN', cat: 'instruments', code: 'XWG', label: 'XWG1', x: 200, y: 220, rotation: 0, value: 5, unit: 'V' },
+                    { id: 'c2', type: 'HEX_DISP', cat: 'indicators', code: 'HG', label: 'HG1', x: 460, y: 220, rotation: 0, value: 0, unit: 'Hex' }
+                ];
+                boardWires = [
+                    { id: 'w1', fromComp: 'c1', fromPin: 'd0', toComp: 'c2', toPin: 'd0' },
+                    { id: 'w2', fromComp: 'c1', fromPin: 'd1', toComp: 'c2', toPin: 'd1' },
+                    { id: 'w3', fromComp: 'c1', fromPin: 'd2', toComp: 'c2', toPin: 'd2' },
+                    { id: 'w4', fromComp: 'c1', fromPin: 'd3', toComp: 'c2', toPin: 'd3' }
+                ];
+                openInstWin('win-INST_LOGIC'); renderWgenBits(); drawLogicWaves();
+            } else if (name === 'ctrl_system') {
+                boardComponents = [
+                    { id: 'c1', type: 'INST_FGEN', cat: 'instruments', code: 'XFG', label: 'XFG1', x: 130, y: 220, rotation: 0, value: 5, unit: 'Vp' },
+                    { id: 'c2', type: 'CTRL_GAIN', cat: 'controls', code: 'K', label: 'K1', x: 330, y: 220, rotation: 0, value: 2.5, unit: '×K' },
+                    { id: 'c3', type: 'CTRL_INT', cat: 'controls', code: 'INT', label: 'INT1', x: 530, y: 220, rotation: 0, value: 1.2, unit: 'Ki' },
+                    { id: 'c4', type: 'INST_OSC', cat: 'instruments', code: 'XSC', label: 'XSC1', x: 740, y: 220, rotation: 0, value: 50, unit: 'Hz' }
+                ];
+                boardWires = [
+                    { id: 'w1', fromComp: 'c1', fromPin: 'p', toComp: 'c2', toPin: 'in1' },
+                    { id: 'w2', fromComp: 'c2', fromPin: 'out', toComp: 'c3', toPin: 'in1' },
+                    { id: 'w3', fromComp: 'c3', fromPin: 'out', toComp: 'c4', toPin: 'a' }
+                ];
+                openInstWin('win-INST_OSC'); startOscCanvas(10);
+            } else if (name === 'triac_dimmer') {
+                boardComponents = [
+                    { id: 'c1', type: 'AC_SRC', cat: 'sources', code: 'G~', label: 'G220', x: 120, y: 220, rotation: 0, value: 220, unit: 'V AC' },
+                    { id: 'c2', type: 'POT', cat: 'basic', code: 'RP', label: 'RP1', x: 290, y: 150, rotation: 0, value: 5000, unit: 'Ω' },
+                    { id: 'c3', type: 'DIAC', cat: 'diodes', code: 'VDD', label: 'DB3', x: 450, y: 150, rotation: 0, value: 30, unit: 'Vbo' },
+                    { id: 'c4', type: 'TRIAC', cat: 'diodes', code: 'VDT', label: 'BT136', x: 560, y: 240, rotation: 0, value: 1.5, unit: 'Vgt' },
+                    { id: 'c5', type: 'BULB', cat: 'indicators', code: 'EL', label: 'EL1', x: 730, y: 240, rotation: 90, value: 220, unit: 'V' },
+                    { id: 'c6', type: 'GND', cat: 'sources', code: 'GND', label: 'N', x: 450, y: 380, rotation: 0, value: 0, unit: 'V' }
+                ];
+                boardWires = [
+                    { id: 'w1', fromComp: 'c1', fromPin: 'p', toComp: 'c2', toPin: 'a' },
+                    { id: 'w2', fromComp: 'c2', fromPin: 'w', toComp: 'c3', toPin: 'a' },
+                    { id: 'w3', fromComp: 'c3', fromPin: 'b', toComp: 'c4', toPin: 'g' },
+                    { id: 'w4', fromComp: 'c1', fromPin: 'p', toComp: 'c4', toPin: 'a' },
+                    { id: 'w5', fromComp: 'c4', fromPin: 'k', toComp: 'c5', toPin: 'a' },
+                    { id: 'w6', fromComp: 'c5', fromPin: 'b', toComp: 'c6', toPin: 'a' },
+                    { id: 'w7', fromComp: 'c1', fromPin: 'n', toComp: 'c6', toPin: 'a' }
+                ];
+            } else if (name === 'opamp_bode') {
+                boardComponents = [
+                    { id: 'c1', type: 'INST_FGEN', cat: 'instruments', code: 'XFG', label: 'XFG1', x: 140, y: 220, rotation: 0, value: 2, unit: 'Vp' },
+                    { id: 'c2', type: 'RES', cat: 'basic', code: 'R', label: 'R1', x: 310, y: 205, rotation: 0, value: 1000, unit: 'Ω' },
+                    { id: 'c3', type: 'OPAMP_741', cat: 'analog_ic', code: 'DA1', label: 'LM741', x: 500, y: 220, rotation: 0, value: 10, unit: 'Gain' },
+                    { id: 'c4', type: 'INST_BODE', cat: 'instruments', code: 'XBP', label: 'XBP1', x: 720, y: 220, rotation: 0, value: 100, unit: 'kHz' }
+                ];
+                boardWires = [
+                    { id: 'w1', fromComp: 'c1', fromPin: 'p', toComp: 'c2', toPin: 'a' },
+                    { id: 'w2', fromComp: 'c2', fromPin: 'b', toComp: 'c3', toPin: 'in_p' },
+                    { id: 'w3', fromComp: 'c3', fromPin: 'out', toComp: 'c4', toPin: 'a' }
+                ];
+                openInstWin('win-INST_BODE'); drawBodePlot();
+            } else {
+                boardComponents = [
+                    { id: 'c1', type: 'DC_BAT', cat: 'sources', code: 'GB', label: 'GB1', x: 130, y: 240, rotation: 90, value: 9, unit: 'V' },
+                    { id: 'c2', type: 'SW_SPST', cat: 'basic', code: 'SA', label: 'SA1', x: 270, y: 120, rotation: 0, value: 1, unit: 'On/Off', closed: true },
+                    { id: 'c3', type: 'RES', cat: 'basic', code: 'R', label: 'R1', x: 430, y: 120, rotation: 0, value: 330, unit: 'Ω' },
+                    { id: 'c4', type: 'AMMETER', cat: 'indicators', code: 'PA', label: 'PA1', x: 590, y: 120, rotation: 0, value: 0, unit: 'mA' },
+                    { id: 'c5', type: 'LED_R', cat: 'diodes', code: 'HL', label: 'HL1', x: 720, y: 240, rotation: 90, value: 2.0, unit: 'V' },
+                    { id: 'c6', type: 'GND', cat: 'sources', code: 'GND', label: 'GND1', x: 430, y: 380, rotation: 0, value: 0, unit: 'V' }
+                ];
+                boardWires = [
+                    { id: 'w1', fromComp: 'c1', fromPin: 'p', toComp: 'c2', toPin: 'a' },
+                    { id: 'w2', fromComp: 'c2', fromPin: 'b', toComp: 'c3', toPin: 'a' },
+                    { id: 'w3', fromComp: 'c3', fromPin: 'b', toComp: 'c4', toPin: 'a' },
+                    { id: 'w4', fromComp: 'c4', fromPin: 'b', toComp: 'c5', toPin: 'a' },
+                    { id: 'w5', fromComp: 'c5', fromPin: 'b', toComp: 'c6', toPin: 'a' },
+                    { id: 'w6', fromComp: 'c1', fromPin: 'n', toComp: 'c6', toPin: 'a' }
+                ];
+            }
+            if (!isSimRunning) toggleSimulation(); else { solveCircuit(); renderBoard(); }
+        }
+
+        function renderEncyclopedia() {
+            document.getElementById('encyc-filters').innerHTML = [{ id: 'all', title: `Barchasi (${EWB_PARTS.length})` }, ...EWB_CATEGORIES].map(c => `
+                <button onclick="activeEncycCat='${c.id}'; renderEncyclopedia();"
+                    class="px-3 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap ${activeEncycCat === c.id ? 'bg-cyan-400 text-[#060913]' : 'theme-panel theme-text border'}">
+                    ${c.title}
+                </button>
+            `).join('');
+
+            const q = (document.getElementById('encyc-search')?.value || '').toLowerCase().trim();
+            const list = EWB_PARTS.filter(p => (activeEncycCat === 'all' || p.cat === activeEncycCat) && (!q || p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)));
+
+            document.getElementById('encyc-grid').innerHTML = list.map(p => `
+                <div class="theme-panel border rounded-2xl p-4 flex flex-col justify-between gap-3 shadow-lg">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <h3 class="font-black text-sm theme-text">${p.name}</h3>
+                            <span class="px-2.5 py-0.5 rounded-lg bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 font-mono font-extrabold text-xs">${p.code}</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 mb-2.5 text-center">
+                            <div class="theme-card border rounded-xl p-1.5"><div class="text-[9px] font-mono theme-muted mb-1">Korpus</div><div class="h-9 flex items-center justify-center">${getMiniPartIconSVG(p)}</div></div>
+                            <div class="theme-card border border-cyan-500/30 rounded-xl p-1.5"><div class="text-[9px] font-mono font-bold text-cyan-400 mb-1">GOST</div><svg viewBox="-50 -40 100 80" class="w-full h-9 mx-auto">${renderComponentSymbolSVG({ ...p, id: 'e1', closed: true })}</svg></div>
+                            <div class="theme-card border border-emerald-500/30 rounded-xl p-1.5"><div class="text-[9px] font-mono font-bold text-emerald-400 mb-1">IEC</div><svg viewBox="-50 -40 100 80" class="w-full h-9 mx-auto">${renderComponentSymbolSVG({ ...p, id: 'e2', closed: true })}</svg></div>
+                        </div>
+                        <p class="text-xs theme-muted leading-relaxed">${p.does} <span class="text-cyan-400 font-semibold">${p.usedFor}</span></p>
+                    </div>
+                    <button onclick="switchMainTab('cad'); addComponentToBoard('${p.type}');"
+                        class="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 text-cyan-300 border border-cyan-500/40 text-xs font-extrabold active:scale-95">
+                        + Sxemaga Qo'shish
+                    </button>
+                </div>`).join('');
+        }
+
+        const KAHOOT_QUIZZES_KEY = 'electrolab_kahoot_quizzes_v3';
+        const KAHOOT_SCORES_KEY = 'electrolab_kahoot_scores_v3';
+        // Sozlamalar config.js dan keladi (build:web = tarmoqli Kahoot, build:local = faqat lokal)
+        const CFG = window.ELECTROLAB_CONFIG || { ONLINE_KAHOOT: false };
+        const DEFAULT_SUPABASE_URL = CFG.SUPABASE_URL || '';
+        const DEFAULT_SUPABASE_ANON_KEY = CFG.SUPABASE_ANON_KEY || '';
+        const kahootOnline = () => !!(CFG.ONLINE_KAHOOT && DEFAULT_SUPABASE_URL && navigator.onLine);
+        const netFetch = (url, opts = {}) => fetch(url, { ...opts, signal: AbortSignal.timeout(7000) });
+        function updateCloudBadge() {
+            const el = document.getElementById('cloud-sync-badge');
+            if (!el) return;
+            const online = kahootOnline();
+            el.textContent = !CFG.ONLINE_KAHOOT ? 'Lokal rejim (faqat shu qurilmada)'
+                : online ? 'Tarmoq: Kahoot server ulangan' : 'Tarmoq yo‘q — lokal rejim';
+            el.style.color = online ? '#00FF9D' : '#FBBF24';
+        }
+        window.addEventListener('online', updateCloudBadge);
+        window.addEventListener('offline', updateCloudBadge);
+        document.addEventListener('DOMContentLoaded', updateCloudBadge);
+        let onlineScoresCache = [];
+
+        async function pushQuizToCloud(quizObj) {
+            if (!kahootOnline()) return;
+            try {
+                await netFetch(`${DEFAULT_SUPABASE_URL}/rest/v1/kahoot_quizzes?on_conflict=pin`, {
+                    method: 'POST',
+                    headers: { 'apikey': DEFAULT_SUPABASE_ANON_KEY, 'Authorization': `Bearer ${DEFAULT_SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates' },
+                    body: JSON.stringify({ pin: quizObj.pin, title: quizObj.title, questions: quizObj.questions })
+                });
+            } catch {}
+        }
+
+        async function fetchQuizFromCloud(pin) {
+            if (!kahootOnline()) return null;
+            try {
+                const res = await netFetch(`${DEFAULT_SUPABASE_URL}/rest/v1/kahoot_quizzes?pin=eq.${encodeURIComponent(pin)}&select=*`, {
+                    headers: { 'apikey': DEFAULT_SUPABASE_ANON_KEY, 'Authorization': `Bearer ${DEFAULT_SUPABASE_ANON_KEY}` }
+                });
+                const rows = await res.json();
+                if (Array.isArray(rows) && rows.length) return { id: 'sb_' + rows[0].pin, pin: rows[0].pin, title: rows[0].title, questions: rows[0].questions };
+            } catch {}
+            return null;
+        }
+
+        async function pushScoreToCloud(entry) {
+            if (!kahootOnline()) return;
+            try {
+                await netFetch(`${DEFAULT_SUPABASE_URL}/rest/v1/kahoot_scores`, {
+                    method: 'POST',
+                    headers: { 'apikey': DEFAULT_SUPABASE_ANON_KEY, 'Authorization': `Bearer ${DEFAULT_SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pin: entry.pin, quiz_title: entry.quizTitle, student: entry.student, score: Number(entry.score), correct: entry.correct, time_str: entry.time })
+                });
+            } catch {}
+        }
+
+        async function syncOnlineLeaderboard() {
+            if (!kahootOnline()) { onlineScoresCache = []; renderLeaderboard(); return; }
+            try {
+                const filter = activePlayQuiz ? `pin=eq.${encodeURIComponent(activePlayQuiz.pin)}&` : '';
+                const res = await netFetch(`${DEFAULT_SUPABASE_URL}/rest/v1/kahoot_scores?${filter}select=*&order=score.desc&limit=50`, {
+                    headers: { 'apikey': DEFAULT_SUPABASE_ANON_KEY, 'Authorization': `Bearer ${DEFAULT_SUPABASE_ANON_KEY}` }
+                });
+                const rows = await res.json();
+                if (Array.isArray(rows)) {
+                    onlineScoresCache = rows.map(r => ({ student: r.student, score: r.score, correct: r.correct }));
+                    renderLeaderboard();
+                }
+            } catch {}
+        }
+
+        const DEFAULT_QUIZ = {
+            id: 'quiz_default_739204', pin: '739204', title: 'Elektronika va Shartli Belgilar Testi',
+            questions: [
+                { q: 'Om qonuni to‘g‘ri ko‘rsatilgan javobni toping:', opts: ['I = U / R', 'I = U · R', 'R = I / U', 'P = U / I'], correct: 0, timer: 20 },
+                { q: 'O‘zgaruvchan tokni (AC) o‘zgarmas tokka (DC) aylantiruvchi element?', opts: ['Potensiometr', 'Diod ko‘prigi (Bridge)', 'Kvars rezonatori', 'Optron'], correct: 1, timer: 20 },
+                { q: 'Voltmetr zanjirga qanday ulanadi?', opts: ['Ketma-ket', 'Parallel', 'Ulanmaydi', 'Faqat yerga'], correct: 1, timer: 15 }
+            ]
+        };
+
+        let draftQuestions = [...DEFAULT_QUIZ.questions], activePlayQuiz = null, activePlayerName = 'Talaba';
+        let playIndex = 0, playScore = 0, playCorrectCount = 0, playTimeLeft = 20, playTimerInterval = null, lastSavedPin = '';
+
+        function getKahootQuizzes() {
+            try { return [DEFAULT_QUIZ, ...JSON.parse(localStorage.getItem(KAHOOT_QUIZZES_KEY) || '[]').filter(q => q.id !== DEFAULT_QUIZ.id)]; }
+            catch { return [DEFAULT_QUIZ]; }
+        }
+        function saveKahootQuizzes(list) { localStorage.setItem(KAHOOT_QUIZZES_KEY, JSON.stringify(list.filter(q => q.id !== DEFAULT_QUIZ.id))); }
+        function getKahootScores() { try { return JSON.parse(localStorage.getItem(KAHOOT_SCORES_KEY) || '[]'); } catch { return []; } }
+
+        function switchKahootPane(pane) {
+            ['builder', 'quizzes', 'play'].forEach(p => {
+                document.getElementById(`kahoot-pane-${p}`).classList.toggle('hidden', p !== pane);
+                document.getElementById(`kpane-btn-${p}`).className = (p === pane)
+                    ? 'px-3.5 py-2.5 rounded-xl text-xs font-extrabold bg-purple-600 text-white whitespace-nowrap'
+                    : 'px-3.5 py-2.5 rounded-xl text-xs font-extrabold theme-panel border theme-text whitespace-nowrap';
+            });
+            if (pane === 'quizzes') renderKahootQuizzesList();
+            if (pane === 'play') renderLeaderboard();
+        }
+
+        function refreshKahootBuilderSelect() {
+            const sel = document.getElementById('builder-target-quiz');
+            sel.innerHTML = `<option value="__new__">+ Yangi Test</option>` + getKahootQuizzes().map(q => `<option value="${q.id}">${q.title} (${q.pin})</option>`).join('');
+            renderDraftQuestionsList();
+        }
+        function loadQuizIntoBuilder(quizId) {
+            if (quizId === '__new__') draftQuestions = [];
+            else { const f = getKahootQuizzes().find(x => x.id === quizId); if (f) { document.getElementById('kq-quiz-title').value = f.title; draftQuestions = [...f.questions]; } }
+            renderDraftQuestionsList();
+        }
+        function addQuestionToDraft() {
+            const qText = document.getElementById('kq-question').value.trim();
+            const opts = [0, 1, 2, 3].map(i => document.getElementById(`kq-opt-${i}`).value.trim());
+            const correct = Number(document.querySelector('input[name="kq-correct"]:checked')?.value || 0);
+            const timer = Number(document.getElementById('kq-timer').value) || 20;
+            if (!qText || opts.some(o => !o)) return;
+            draftQuestions.push({ q: qText, opts, correct, timer });
+            document.getElementById('kq-question').value = '';
+            [0, 1, 2, 3].forEach(i => document.getElementById(`kq-opt-${i}`).value = '');
+            renderDraftQuestionsList();
+        }
+        function removeDraftQuestion(idx) { draftQuestions.splice(idx, 1); renderDraftQuestionsList(); }
+        function renderDraftQuestionsList() {
+            document.getElementById('draft-q-count').textContent = `${draftQuestions.length} ta`;
+            document.getElementById('draft-questions-list').innerHTML = draftQuestions.map((item, idx) => `
+                <div class="theme-card border rounded-xl p-2 text-xs flex justify-between gap-2">
+                    <div><div class="font-bold theme-text">${idx + 1}. ${escapeHTML(item.q)}</div>
+                    <div class="text-[10px] font-mono text-emerald-400">Javob: ${escapeHTML(item.opts[item.correct])}</div></div>
+                    <button onclick="removeDraftQuestion(${idx})" class="text-rose-400 p-1"><i class="fa-solid fa-trash"></i></button>
+                </div>`).join('');
+        }
+        function saveDraftQuizAndGeneratePin() {
+            if (!draftQuestions.length) return;
+            const title = (document.getElementById('kq-quiz-title').value || 'Elektronika Testi').trim();
+            const pin = String(Math.floor(100000 + Math.random() * 900000));
+            const quizObj = { id: 'q_' + Date.now(), pin, title, questions: [...draftQuestions] };
+            const all = getKahootQuizzes(); all.push(quizObj); saveKahootQuizzes(all); refreshKahootBuilderSelect();
+            lastSavedPin = pin;
+            document.getElementById('banner-pin-code').textContent = pin;
+            document.getElementById('generated-pin-banner').classList.remove('hidden');
+            pushQuizToCloud(quizObj);
+        }
+        function copyShareCode() {
+            const ta = document.createElement('textarea');
+            ta.value = lastSavedPin;
+            document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+        }
+        function renderKahootQuizzesList() {
+            document.getElementById('kahoot-pane-quizzes').innerHTML = getKahootQuizzes().map(q => `
+                <div class="theme-panel border rounded-2xl p-4 flex flex-col justify-between gap-3">
+                    <div>
+                        <span class="px-2.5 py-0.5 rounded-lg bg-amber-500/20 text-amber-400 font-mono font-extrabold text-xs">PIN: ${q.pin}</span>
+                        <h3 class="font-extrabold text-sm theme-text mt-2">${escapeHTML(q.title)}</h3>
+                    </div>
+                    <button onclick="document.getElementById('join-pin-input').value='${q.pin}'; joinKahootByCode();"
+                        class="w-full py-2.5 rounded-xl bg-emerald-400 text-[#060913] font-extrabold text-xs">Boshlash</button>
+                </div>`).join('');
+        }
+        async function joinKahootByCode() {
+            const student = sanitizeSafeText(document.getElementById('join-student-name').value || 'Talaba', 40) || 'Talaba';
+            const rawCode = (document.getElementById('join-pin-input').value || '').trim();
+            if (!rawCode) return;
+            let quiz = getKahootQuizzes().find(q => q.pin === rawCode);
+            if (!quiz && /^\d{6}$/.test(rawCode)) quiz = await fetchQuizFromCloud(rawCode);
+            if (!quiz) { alert("PIN kod topilmadi!"); return; }
+            activePlayerName = student; activePlayQuiz = quiz; playIndex = 0; playScore = 0; playCorrectCount = 0;
+            switchKahootPane('play'); renderPlayQuestion(); syncOnlineLeaderboard();
+        }
+        function renderPlayQuestion() {
+            clearInterval(playTimerInterval);
+            const box = document.getElementById('kahoot-arena-box');
+            if (!activePlayQuiz || playIndex >= activePlayQuiz.questions.length) { finishKahootGame(); return; }
+            const item = activePlayQuiz.questions[playIndex];
+            playTimeLeft = item.timer || 20;
+            const styles = ['bg-rose-600 text-white', 'bg-sky-600 text-white', 'bg-amber-400 text-[#060913]', 'bg-emerald-500 text-[#060913]'];
+            const shapes = ['▲', '◆', '●', '■'];
+            box.innerHTML = `
+                <div class="flex items-center justify-between border-b pb-2" style="border-color: var(--border-color)">
+                    <span class="text-xs font-mono text-cyan-400 font-bold">${escapeHTML(activePlayerName)} • PIN: ${escapeHTML(activePlayQuiz.pin)}</span>
+                    <span class="px-2.5 py-1 rounded-xl bg-amber-500/20 text-amber-400 font-mono font-black text-xs"><span id="arena-timer-lbl">${playTimeLeft}</span>s | ${playScore}</span>
+                </div>
+                <div class="theme-card border rounded-2xl p-4 text-center">
+                    <div class="text-sm sm:text-base font-black theme-text">${escapeHTML(item.q)}</div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    ${item.opts.map((opt, idx) => `<button onclick="submitKahootAnswer(${idx})" class="p-4 rounded-2xl font-extrabold text-xs sm:text-sm text-left flex items-center gap-2.5 shadow-md active:scale-95 ${styles[idx]}">
+                        <span>${shapes[idx]}</span><span>${escapeHTML(opt)}</span></button>`).join('')}
+                </div>`;
+            playTimerInterval = setInterval(() => {
+                playTimeLeft--;
+                const lbl = document.getElementById('arena-timer-lbl');
+                if (lbl) lbl.textContent = playTimeLeft;
+                if (playTimeLeft <= 0) { clearInterval(playTimerInterval); playIndex++; renderPlayQuestion(); }
+            }, 1000);
+        }
+        function submitKahootAnswer(idx) {
+            clearInterval(playTimerInterval);
+            const item = activePlayQuiz.questions[playIndex];
+            if (idx === item.correct) { playCorrectCount++; playScore += 500 + Math.round((playTimeLeft / (item.timer || 20)) * 500); }
+            playIndex++; renderPlayQuestion();
+        }
+        async function finishKahootGame() {
+            const total = activePlayQuiz.questions.length;
+            const entry = { pin: activePlayQuiz.pin, quizTitle: activePlayQuiz.title, student: activePlayerName, score: playScore, correct: `${playCorrectCount}/${total}`, time: new Date().toLocaleTimeString() };
+            const scores = getKahootScores(); scores.unshift(entry); localStorage.setItem(KAHOOT_SCORES_KEY, JSON.stringify(scores.slice(0, 50)));
+            await pushScoreToCloud(entry); await syncOnlineLeaderboard();
+            document.getElementById('kahoot-arena-box').innerHTML = `<div class="text-center py-6 space-y-3">
+                <i class="fa-solid fa-trophy text-4xl text-amber-400"></i>
+                <h3 class="text-lg font-black theme-text">Natija: ${playCorrectCount} / ${total} (${playScore} ball)</h3>
+                <button onclick="playIndex=0; playScore=0; playCorrectCount=0; renderPlayQuestion();" class="px-5 py-2.5 rounded-xl bg-cyan-400 text-[#060913] font-extrabold text-xs">Qayta Ishlash</button>
+            </div>`;
+        }
+        function renderLeaderboard() {
+            const scores = onlineScoresCache.length ? onlineScoresCache : getKahootScores();
+            document.getElementById('kahoot-leaderboard-list').innerHTML = !scores.length
+                ? `<div class="text-xs theme-muted text-center py-4">Hali natijalar yo'q.</div>`
+                : scores.map((s, idx) => `<div class="theme-card border rounded-xl p-2 flex justify-between text-xs">
+                    <div><b>#${idx + 1} ${escapeHTML(s.student)}</b> <span class="text-[10px] theme-muted">(${escapeHTML(s.correct)})</span></div>
+                    <span class="font-mono font-black text-amber-400">${s.score}</span>
+                </div>`).join('');
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initCanvasEvents();
+            renderEwbRibbon();
+            renderAllPartsTree();
+            updateSavedCountPill();
+            refreshKahootBuilderSelect();
+            loadPreset('led_ohm');
+            selectComponent('c3');
+        });
+    </script>
+</body>
+</html>
